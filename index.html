@@ -428,7 +428,7 @@
       <button class="btn small ghost" id="signup-btn">Create test account</button>
     </div>
     <div class="status-msg" id="auth-status"></div>
-    <p style="font-size:11px; color:var(--text-dim); opacity:0.5; margin-top:16px;" id="testing-build-stamp">build 2026-10-24-12:32 (Full parity sweep: squad stages, session extras, technique review, reflections themes, scorer and video tools, bookings)</p>
+    <p style="font-size:11px; color:var(--text-dim); opacity:0.5; margin-top:16px;" id="testing-build-stamp">build 2026-10-24-17:25 (Combined coach + facility booking, customisable rates, coach sessions block 1-on-1 slots)</p>
   </div>
 </div>
 
@@ -868,6 +868,8 @@
           <input type="time" id="facility-open-time">
           <input type="time" id="facility-close-time">
         </div>
+        <label class="field-label">Hourly rate (₹) <span class="muted" style="font-weight:400; font-size:12px;">(optional — pre-fills the invoice when a booking is approved)</span></label>
+        <input type="number" id="facility-rate" min="0" step="1" placeholder="e.g. 500">
         <label class="field-label">Closed on</label>
         <div id="facility-closed-days" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           <label style="display:flex; align-items:center; gap:4px; font-size:12px; font-weight:400;"><input type="checkbox" value="Sunday" class="facility-closed-day-cb">Sun</label>
@@ -892,7 +894,9 @@
       <p style="color:var(--text-dim); font-size:13px; margin-top:-8px;">Review and approve facility and 1-on-1 coach booking requests from parents/players. Set a coach's bookable hours in Coaches.</p>
       <div class="panelToolbar"><button class="btn ghost" id="booking-qr-btn">Booking QR code</button><button class="btn ghost" id="booking-analytics-btn">Booking activity</button></div>
       <div id="booking-analytics-box"></div>
-      <div class="sectionHeading">Facility Booking Requests</div>
+      <div class="sectionHeading">Coach + Facility Requests</div>
+      <div id="combined-bookings-list"></div>
+      <div class="sectionHeading" style="margin-top:20px;">Facility Booking Requests</div>
       <div id="facility-bookings-list"></div>
       <div class="sectionHeading" style="margin-top:20px;">Coach Booking Requests</div>
       <div id="coach-bookings-list"></div>
@@ -1240,7 +1244,7 @@ const SUPABASE_URL = 'https://tjcrpnwmaadfcvdbthaz.supabase.co';
 // instead of silently staying stale. version.json must be redeployed
 // alongside this file on every future update, with a matching bump to
 // APP_BUILD_VERSION below — these two must always move together.
-const APP_BUILD_VERSION = '2026-10-24-12:32';
+const APP_BUILD_VERSION = '2026-10-24-17:25';
 async function checkForUpdate() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' });
@@ -5642,6 +5646,7 @@ function sessionFormHtml(s) {
       <label>Duration (minutes)<input type="number" id="sheet-session-duration" value="${s?.duration ?? 90}"></label>
       <label>Primary focus<select id="sheet-session-focus">${SESSION_FOCUS_OPTIONS.map(f => `<option ${s?.focus === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
       <label class="full">Venue <span class="muted" style="font-weight:400; font-size:12px;">(free text — for an opponent's ground, etc.)</span><input id="sheet-session-venue" value="${esc(s?.venue || '')}"></label>
+      <label class="full">Lead coach <span class="muted" style="font-weight:400; font-size:12px;">(blocks this coach's 1-on-1 booking slots during the session)</span><select id="sheet-session-coach">${(cache.sessionCoaches || []).map(c => `<option value="${c.id}" ${(s?.coach_user_id || s?.created_by || session.user.id) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
       <label class="full">Facility used <span class="muted" style="font-weight:400; font-size:12px;">(optional — links this session to a tracked net/ground for usage reporting)</span><select id="sheet-session-facility"><option value="">— Not a tracked facility —</option>${cache.facilities.map(f => `<option value="${f.id}" ${s?.facility_id === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
     </div>
     ${sessionStageBlockHtml()}
@@ -5681,6 +5686,11 @@ async function openSessionForm(s) {
   editing.sessions = s?.id || null;
   netPlanState = JSON.parse(JSON.stringify(s?.net_plan || []));
   drillLinkState = { main: [...(s?.main_drill_ids || [])], game: [...(s?.game_drill_ids || [])] };
+  if (!cache.sessionCoaches) {
+    const { data: ms } = await supabase.from('memberships').select('user_id, role').eq('org_id', currentOrgId).eq('status', 'active').in('role', ['assistant_coach', 'head_coach', 'admin', 'owner']);
+    const nm = await profilesByIds((ms || []).map(m => m.user_id));
+    cache.sessionCoaches = (ms || []).filter(m => m.user_id).map(m => ({ id: m.user_id, name: nm[m.user_id] || 'Coach' }));
+  }
   if (!cache.drills.length) { const { data } = await supabase.from('drills').select('*').eq('org_id', currentOrgId).order('name'); cache.drills = data || []; }
   if (!cache.equipment.length) { const { data } = await supabase.from('equipment').select('*').eq('org_id', currentOrgId).order('name'); cache.equipment = data || []; }
   if (!cache.facilities.length) { const { data } = await supabase.from('facilities').select('*').eq('org_id', currentOrgId).order('name'); cache.facilities = data || []; }
@@ -5798,6 +5808,7 @@ async function openSessionForm(s) {
     document.querySelectorAll('.attendance-status').forEach(sel => { if (sel.value !== 'absent') attendance[sel.dataset.player] = sel.value; });
     const row = {
       org_id: currentOrgId, team_id: teamId, created_by: session.user.id, date,
+      coach_user_id: (document.getElementById('sheet-session-coach') || {}).value || null,
       title: document.getElementById('sheet-session-title').value.trim() || null,
       session_type: document.getElementById('sheet-session-type').value,
       attendance,
@@ -8394,14 +8405,96 @@ async function renderMyDashboardFor(player) {
   contentEl.innerHTML = html;
 }
 
+// ---- Combined coach + facility booking, fees, coach-session awareness ----
+function hoursBetween(start, end) { const [a, b] = [start, end].map(t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; }); return Math.max(0, (b - a) / 60); }
+function feeCents(rateCents, start, end) { return rateCents ? Math.round(rateCents * hoursBetween(start, end)) : 0; }
+function rateLabel(c) { return c ? ` · ${money(c, 'INR')}/hr` : ''; }
+async function coachDaySessionsHtml(coachId, date) {
+  const { data } = await supabase.from('sessions').select('time, duration, title, created_by, coach_user_id').eq('org_id', currentOrgId).eq('date', date).not('time', 'is', null);
+  const mine = (data || []).filter(x => (x.coach_user_id || x.created_by) === coachId);
+  return mine.map(x => { const [h, m] = x.time.split(':').map(Number); const e = h * 60 + m + (x.duration || 60); return `<div class="list-item"><span>${esc(x.time.slice(0, 5))}–${String(Math.floor(e / 60) % 24).padStart(2, '0')}:${String(e % 60).padStart(2, '0')} (coach's team session${x.title ? ': ' + esc(x.title) : ''})</span></div>`; }).join('');
+}
+async function openCombinedBookingForm(player, onDone) {
+  const [coachRes, facRes] = await Promise.all([
+    supabase.rpc('list_bookable_coaches_v2', { p_org_id: currentOrgId }),
+    supabase.from('facilities').select('id, name, open_time, close_time, closed_days, hourly_rate_cents').eq('org_id', currentOrgId).order('name'),
+  ]);
+  const coaches = coachRes.data || [], facilities = facRes.data || [];
+  if (!coaches.length || !facilities.length) { showToast('Combined booking needs at least one bookable coach and one facility.', 'error'); return; }
+  const nameByUser = await profilesByIds(coaches.map(c => c.user_id));
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  openSheet(sheetHead('Book Coach + Facility') + `
+    <p class="muted" style="margin-top:0">One request, approved together. Both must be free at the time you pick.</p>
+    <div class="formgrid">
+      <label class="full">Coach<select id="cb-coach">${coaches.map(c => `<option value="${esc(c.user_id)}">${esc(nameByUser[c.user_id] || 'Coach')}${esc(rateLabel(c.hourly_rate_cents))}</option>`).join('')}</select></label>
+      <label class="full">Facility<select id="cb-facility">${facilities.map(f => `<option value="${f.id}">${esc(f.name)}${esc(rateLabel(f.hourly_rate_cents))}</option>`).join('')}</select></label>
+      <label class="full">Date<input type="date" id="cb-date" value="${tomorrow}" min="${new Date().toISOString().slice(0, 10)}"></label>
+    </div>
+    <div id="cb-existing" style="margin:10px 0;"></div>
+    <div class="formgrid">
+      <label>Start time<input type="time" id="cb-start"></label>
+      <label>End time<input type="time" id="cb-end"></label>
+      <label class="full">Purpose <span class="muted" style="font-weight:400; font-size:12px;">(optional)</span><textarea id="cb-purpose"></textarea></label>
+    </div>
+    <div id="cb-fee" class="muted" style="margin:6px 0"></div>
+    <div class="status-msg" id="cb-status"></div>
+    <button class="btn primary" id="cb-submit" style="margin-top:10px; width:auto;">Request booking</button>`);
+  const $ = id => document.getElementById(id);
+  async function refresh() {
+    const coach = coaches.find(c => c.user_id === $('cb-coach').value), fac = facilities.find(f => f.id === $('cb-facility').value), date = $('cb-date').value;
+    if (!date) return;
+    const day = new Date(date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+    const notes = [];
+    if (coach.booking_closed_days?.includes(day)) notes.push(`${nameByUser[coach.user_id] || 'Coach'} isn't available on ${day}s.`);
+    if (fac.closed_days?.includes(day)) notes.push(`${fac.name} is closed on ${day}s.`);
+    const ch = (coach.booking_open_time || coach.booking_close_time) ? `Coach hours ${(coach.booking_open_time || '00:00').slice(0, 5)}–${(coach.booking_close_time || '23:59').slice(0, 5)}` : '';
+    const fh = (fac.open_time || fac.close_time) ? `Facility hours ${(fac.open_time || '00:00').slice(0, 5)}–${(fac.close_time || '23:59').slice(0, 5)}` : '';
+    const [cbk, fbk, csess, fsess] = await Promise.all([
+      supabase.from('coach_bookings').select('start_time, end_time').eq('coach_user_id', coach.user_id).eq('org_id', currentOrgId).eq('date', date).in('status', ['pending', 'confirmed']),
+      supabase.from('facility_bookings').select('start_time, end_time').eq('facility_id', fac.id).eq('date', date).in('status', ['pending', 'confirmed']),
+      coachDaySessionsHtml(coach.user_id, date),
+      supabase.from('sessions').select('time, duration').eq('facility_id', fac.id).eq('date', date).not('time', 'is', null),
+    ]);
+    const t = (b, who) => `<div class="list-item"><span>${esc(b.start_time.slice(0, 5))}–${esc(b.end_time.slice(0, 5))} (${who} booked)</span></div>`;
+    $('cb-existing').innerHTML = [...notes.map(n => `<div class="status-msg error">${esc(n)}</div>`), `<div class="muted">${esc([ch, fh].filter(Boolean).join(' · '))}</div>`,
+      ...(cbk.data || []).map(b => t(b, 'coach')), csess, ...(fbk.data || []).map(b => t(b, 'facility')),
+      ...(fsess.data || []).map(x => { const [h, m] = x.time.split(':').map(Number); const e = h * 60 + m + (x.duration || 60); return `<div class="list-item"><span>${esc(x.time.slice(0, 5))}–${String(Math.floor(e / 60) % 24).padStart(2, '0')}:${String(e % 60).padStart(2, '0')} (facility used by a team session)</span></div>`; })].join('');
+    updateFee();
+  }
+  function updateFee() {
+    const coach = coaches.find(c => c.user_id === $('cb-coach').value), fac = facilities.find(f => f.id === $('cb-facility').value);
+    const s = $('cb-start').value, e = $('cb-end').value; if (!s || !e || s >= e) { $('cb-fee').textContent = ''; return; }
+    const cf = feeCents(coach.hourly_rate_cents, s, e), ff = feeCents(fac.hourly_rate_cents, s, e);
+    $('cb-fee').textContent = (cf || ff) ? `Estimated fee: ${money(cf + ff, 'INR')} (coach ${money(cf, 'INR')} + facility ${money(ff, 'INR')}). Final amount is confirmed on approval.` : 'No fee set for this coach or facility.';
+  }
+  ['cb-coach', 'cb-facility', 'cb-date'].forEach(id => $(id).addEventListener('change', refresh));
+  ['cb-start', 'cb-end'].forEach(id => $(id).addEventListener('input', updateFee));
+  refresh();
+  $('cb-submit').addEventListener('click', async () => {
+    const st = $('cb-status'), coachId = $('cb-coach').value, facId = $('cb-facility').value, date = $('cb-date').value, start = $('cb-start').value, end = $('cb-end').value;
+    if (!date || !start || !end) { st.textContent = 'Date, start time, and end time are required.'; st.className = 'status-msg error'; return; }
+    if (start >= end) { st.textContent = 'End time must be after start time.'; st.className = 'status-msg error'; return; }
+    st.textContent = 'Checking both calendars...'; st.className = 'status-msg';
+    const { data: chk, error: ce } = await supabase.rpc('is_slot_available', { p_org_id: currentOrgId, p_coach_user_id: coachId, p_facility_id: facId, p_date: date, p_start: start, p_end: end });
+    if (ce) { st.textContent = ce.message; st.className = 'status-msg error'; return; }
+    if (!chk.ok) { st.textContent = !chk.coach_ok && !chk.facility_ok ? 'Neither the coach nor the facility is free then.' : !chk.coach_ok ? 'The coach isn\'t free then (hours, a booking, or their own team session).' : 'The facility isn\'t free then.'; st.className = 'status-msg error'; return; }
+    const { error } = await supabase.rpc('request_combined_booking', { p_org_id: currentOrgId, p_coach_user_id: coachId, p_facility_id: facId, p_player_id: player.id, p_date: date, p_start: start, p_end: end, p_purpose: $('cb-purpose').value.trim() || null });
+    if (error) { st.textContent = error.message; st.className = 'status-msg error'; return; }
+    showToast('Booking requested — waiting for approval.', 'ok');
+    const fname = facilities.find(f => f.id === facId)?.name || 'a facility';
+    notifyUser(coachId, 'New coach + facility booking request', `${player.name} requested you at ${fname}, ${start.slice(0, 5)}–${end.slice(0, 5)} on ${date}`, 'panel-booking');
+    notifyOrgCoaches('New coach + facility booking request', `${player.name} requested ${nameByUser[coachId] || 'a coach'} at ${fname}, ${start.slice(0, 5)}–${end.slice(0, 5)} on ${date}`, 'panel-booking');
+    closeSheet(); if (onDone) onDone();
+  });
+}
 async function openFacilityBookingForm(player, onDone) {
-  const { data: facilities, error: facErr } = await supabase.from('facilities').select('id, name, open_time, close_time, closed_days').eq('org_id', currentOrgId).order('name');
+  const { data: facilities, error: facErr } = await supabase.from('facilities').select('id, name, open_time, close_time, closed_days, hourly_rate_cents').eq('org_id', currentOrgId).order('name');
   if (facErr || !facilities?.length) { showToast('No facilities available to book yet.', 'error'); return; }
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   openSheet(sheetHead('Book a Facility') + `
     <div class="formgrid">
-      <label class="full">Facility<select id="booking-facility">${facilities.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></label>
+      <label class="full">Facility<select id="booking-facility">${facilities.map(f => `<option value="${f.id}">${esc(f.name)}${esc(rateLabel(f.hourly_rate_cents))}</option>`).join('')}</select></label>
       <label class="full">Date<input type="date" id="booking-date" value="${tomorrow}" min="${new Date().toISOString().slice(0, 10)}"></label>
     </div>
     <div id="booking-existing" style="margin:10px 0;"></div>
@@ -8491,14 +8584,22 @@ async function renderMyBookingFor(player) {
   contentEl.innerHTML = '<div class="empty-state">Loading...</div>';
   const today = new Date().toISOString().slice(0, 10);
   const [facilityBookingsRes, coachBookingsRes] = await Promise.all([
-    supabase.from('facility_bookings').select('id, date, start_time, end_time, status, rejection_reason, facilities(name)')
+    supabase.from('facility_bookings').select('id, date, start_time, end_time, status, rejection_reason, booking_group_id, facilities(name)')
       .eq('requested_by', session.user.id).gte('date', today).order('date').order('start_time'),
-    supabase.from('coach_bookings').select('id, date, start_time, end_time, status, rejection_reason, coach_user_id')
+    supabase.from('coach_bookings').select('id, date, start_time, end_time, status, rejection_reason, coach_user_id, booking_group_id')
       .eq('requested_by', session.user.id).gte('date', today).order('date').order('start_time'),
   ]);
   const coachNameByUser = await profilesByIds((coachBookingsRes.data || []).map(b => b.coach_user_id));
+  const groupedFac = (facilityBookingsRes.data || []).filter(b => b.booking_group_id), groupedCoach = (coachBookingsRes.data || []).filter(b => b.booking_group_id);
+  facilityBookingsRes.data = (facilityBookingsRes.data || []).filter(b => !b.booking_group_id);
+  coachBookingsRes.data = (coachBookingsRes.data || []).filter(b => !b.booking_group_id);
+  const statusText = { pending: 'Pending', confirmed: 'Confirmed', rejected: 'Rejected', cancelled: 'Cancelled' };
 
-  let html = `<button type="button" class="btn primary" id="open-facility-booking-btn" style="margin:10px 0 6px; width:auto;">📅 Book a Facility</button>`;
+  let html = `<button type="button" class="btn primary" id="open-combined-booking-btn" style="margin:10px 0 6px; width:auto;">🧑‍🏫📅 Book Coach + Facility</button>`;
+  if (groupedFac.length) {
+    html += '<div class="sectionHeading">My coach + facility bookings</div>' + groupedFac.map(f => { const c = groupedCoach.find(x => x.booking_group_id === f.booking_group_id); return `<div class="list-item" data-my-group-id="${f.status === 'pending' ? esc(f.booking_group_id) : ''}"><span>Coach ${esc(coachNameByUser[c?.coach_user_id] || 'Unknown')} + ${esc(f.facilities?.name || 'Facility')} <span class="muted">${esc(f.start_time.slice(0, 5))}–${esc(f.end_time.slice(0, 5))}</span>${f.status === 'rejected' && f.rejection_reason ? `<div class="muted">${esc(f.rejection_reason)}</div>` : ''}</span><span class="role-tag">${esc(f.date)} · ${statusText[f.status] || esc(f.status)}</span></div>`; }).join('');
+  }
+  html += `<button type="button" class="btn primary" id="open-facility-booking-btn" style="margin:20px 0 6px; width:auto;">📅 Book a Facility</button>`;
   const myFacilityBookings = facilityBookingsRes.data || [];
   html += '<div class="sectionHeading">My facility bookings</div>';
   html += myFacilityBookings.length ? myFacilityBookings.map(b => `<div class="list-item" data-my-facility-booking-id="${b.status === 'pending' ? esc(b.id) : ''}"><span>${esc(b.facilities?.name || 'Facility')} <span class="muted">${esc(b.start_time?.slice(0, 5))}–${esc(b.end_time?.slice(0, 5))}</span>${b.status === 'rejected' && b.rejection_reason ? `<div class="muted">${esc(b.rejection_reason)}</div>` : ''}</span><span class="role-tag" style="${b.status === 'rejected' || b.status === 'cancelled' ? 'background:var(--danger-tint); color:var(--danger);' : ''}">${esc(b.status)} · ${esc(b.date)}${b.status === 'pending' ? ' · tap to cancel' : ''}</span></div>`).join('') : '<div class="empty-state">No upcoming bookings.</div>';
@@ -8510,6 +8611,14 @@ async function renderMyBookingFor(player) {
 
   contentEl.innerHTML = html;
 
+  document.getElementById('open-combined-booking-btn').addEventListener('click', () => openCombinedBookingForm(player, () => renderMyBookingFor(player)));
+  contentEl.querySelectorAll('[data-my-group-id]').forEach(el => { if (!el.dataset.myGroupId) return; el.style.cursor = 'pointer'; el.addEventListener('click', async () => {
+    if (!confirm('Cancel this coach + facility request?')) return;
+    const g = el.dataset.myGroupId;
+    const [a, b] = await Promise.all([supabase.from('coach_bookings').update({ status: 'cancelled' }).eq('booking_group_id', g), supabase.from('facility_bookings').update({ status: 'cancelled' }).eq('booking_group_id', g)]);
+    if (a.error || b.error) { showToast((a.error || b.error).message, 'error'); return; }
+    showToast('Cancelled.', 'ok'); renderMyBookingFor(player);
+  }); });
   document.getElementById('open-facility-booking-btn').addEventListener('click', () => openFacilityBookingForm(player, () => renderMyBookingFor(player)));
   document.getElementById('open-coach-booking-btn').addEventListener('click', () => openCoachBookingForm(player, () => renderMyBookingFor(player)));
   contentEl.querySelectorAll('[data-my-facility-booking-id]').forEach(el => {
@@ -8534,14 +8643,14 @@ async function renderMyBookingFor(player) {
   });
 }
 async function openCoachBookingForm(player, onDone) {
-  const { data: coaches, error: coachErr } = await supabase.rpc('list_bookable_coaches', { p_org_id: currentOrgId });
+  const { data: coaches, error: coachErr } = await supabase.rpc('list_bookable_coaches_v2', { p_org_id: currentOrgId });
   if (coachErr || !coaches?.length) { showToast('No coaches available to book yet.', 'error'); return; }
   const nameByUser = await profilesByIds(coaches.map(c => c.user_id));
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   openSheet(sheetHead('Book a Coach') + `
     <div class="formgrid">
-      <label class="full">Coach<select id="coach-booking-coach">${coaches.map(c => `<option value="${esc(c.user_id)}">${esc(nameByUser[c.user_id] || 'Coach')}</option>`).join('')}</select></label>
+      <label class="full">Coach<select id="coach-booking-coach">${coaches.map(c => `<option value="${esc(c.user_id)}">${esc(nameByUser[c.user_id] || 'Coach')}${esc(rateLabel(c.hourly_rate_cents))}</option>`).join('')}</select></label>
       <label class="full">Date<input type="date" id="coach-booking-date" value="${tomorrow}" min="${new Date().toISOString().slice(0, 10)}"></label>
     </div>
     <div id="coach-booking-existing" style="margin:10px 0;"></div>
@@ -8564,7 +8673,8 @@ async function openCoachBookingForm(player, onDone) {
     const hoursNote = (coach.booking_open_time || coach.booking_close_time) ? `Available ${esc((coach.booking_open_time || '00:00').slice(0, 5))}–${esc((coach.booking_close_time || '23:59').slice(0, 5))}` : 'No fixed hours set';
     const { data: existing } = await supabase.from('coach_bookings').select('start_time, end_time').eq('coach_user_id', coachId).eq('org_id', currentOrgId).eq('date', date).in('status', ['pending', 'confirmed']);
     const taken = (existing || []).map(b => `${b.start_time.slice(0, 5)}–${b.end_time.slice(0, 5)} (requested)`);
-    existingEl.innerHTML = `<div class="muted">${hoursNote}</div>` + (taken.length ? taken.map(t => `<div class="list-item"><span>${esc(t)}</span></div>`).join('') : '<div class="empty-state">Nothing booked yet that day.</div>');
+    const sessHtml = await coachDaySessionsHtml(coachId, date);
+    existingEl.innerHTML = `<div class="muted">${hoursNote}</div>` + ((taken.length || sessHtml) ? taken.map(t => `<div class="list-item"><span>${esc(t)}</span></div>`).join('') + sessHtml : '<div class="empty-state">Nothing booked yet that day.</div>');
   }
   document.getElementById('coach-booking-coach').addEventListener('change', refreshExisting);
   document.getElementById('coach-booking-date').addEventListener('change', refreshExisting);
@@ -10206,8 +10316,8 @@ async function loadFacilityBookings() {
   const listEl = document.getElementById('facility-bookings-list');
   listEl.innerHTML = '<div class="empty-state">Loading...</div>';
   const { data, error } = await supabase.from('facility_bookings')
-    .select('id, date, start_time, end_time, status, purpose, requested_by, recurring_group_id, facilities(name), players(name)')
-    .eq('org_id', currentOrgId).eq('status', 'pending').order('date').order('start_time');
+    .select('id, date, start_time, end_time, status, purpose, requested_by, recurring_group_id, player_id, facilities(name, hourly_rate_cents), players(name)')
+    .eq('org_id', currentOrgId).eq('status', 'pending').is('booking_group_id', null).order('date').order('start_time');
   if (error) { reportError(error, 'Facility bookings'); listEl.innerHTML = `<div class="empty-state">${error.message}</div>`; return; }
   if (!data.length) { listEl.innerHTML = '<div class="empty-state">No pending booking requests.</div>'; return; }
   const nameByRequester = await profilesByIds(data.map(b => b.requested_by));
@@ -10221,10 +10331,22 @@ async function loadFacilityBookings() {
   listEl.querySelectorAll('[data-approve-booking]').forEach(btn => {
     btn.onclick = async () => {
       const booking = data.find(b => b.id === btn.dataset.approveBooking);
+      const sug = feeCents(booking.facilities?.hourly_rate_cents, booking.start_time, booking.end_time);
+      let amountCents = 0;
+      if (booking.player_id && sug) {
+        const v = prompt(`Facility fee for ${booking.facilities?.name || 'this booking'} (₹). Edit it, or enter 0 for no charge:`, String(Math.round(sug / 100)));
+        if (v === null) return;
+        amountCents = Math.round((parseFloat(v) || 0) * 100);
+      }
       const { data: updated, error } = await supabase.from('facility_bookings')
         .update({ status: 'confirmed' }).eq('id', booking.id).eq('status', 'pending').select();
       if (error) { showToast(error.message, 'error'); return; }
       if (!updated.length) { showToast('This request was already handled — refreshing.', 'error'); loadFacilityBookings(); return; }
+      if (amountCents > 0) {
+        const { data: inv, error: ie } = await supabase.from('fee_invoices').insert({ org_id: currentOrgId, player_id: booking.player_id, description: `${booking.facilities?.name || 'Facility'} booking — ${booking.date}`, amount_cents: amountCents, due_date: booking.date, created_by: session.user.id }).select();
+        if (ie) showToast('Approved, but invoice failed: ' + ie.message, 'error');
+        else if (inv?.length) await supabase.from('facility_bookings').update({ fee_invoice_id: inv[0].id }).eq('id', booking.id);
+      }
       showToast('Approved.', 'ok');
       notifyUser(booking.requested_by, 'Facility booking approved', `${booking.facilities?.name || 'Facility'}, ${booking.start_time.slice(0, 5)}–${booking.end_time.slice(0, 5)} on ${booking.date}`, 'panel-my-booking');
       loadFacilityBookings();
@@ -10246,15 +10368,64 @@ async function loadFacilityBookings() {
   });
 }
 async function loadBookingPanel() {
+  loadCombinedBookings();
   loadFacilityBookings();
   loadCoachBookings();
+}
+async function loadCombinedBookings() {
+  const listEl = document.getElementById('combined-bookings-list');
+  listEl.innerHTML = '<div class="empty-state">Loading...</div>';
+  const [cRes, fRes, cdRes] = await Promise.all([
+    supabase.from('coach_bookings').select('id, date, start_time, end_time, purpose, requested_by, coach_user_id, player_id, booking_group_id, players(name)').eq('org_id', currentOrgId).eq('status', 'pending').not('booking_group_id', 'is', null),
+    supabase.from('facility_bookings').select('id, facility_id, booking_group_id, facilities(name, hourly_rate_cents)').eq('org_id', currentOrgId).eq('status', 'pending').not('booking_group_id', 'is', null),
+    supabase.from('coach_details').select('user_id, hourly_rate_cents').eq('org_id', currentOrgId),
+  ]);
+  if (cRes.error) { listEl.innerHTML = `<div class="empty-state">${esc(cRes.error.message)}</div>`; return; }
+  const groups = (cRes.data || []).map(c => ({ c, f: (fRes.data || []).find(x => x.booking_group_id === c.booking_group_id), coachRate: ((cdRes.data || []).find(d => d.user_id === c.coach_user_id) || {}).hourly_rate_cents || 0 })).filter(g => g.f);
+  if (!groups.length) { listEl.innerHTML = '<div class="empty-state">No pending coach + facility requests.</div>'; return; }
+  const names = await profilesByIds(groups.flatMap(g => [g.c.coach_user_id, g.c.requested_by]));
+  const canApprove = roleAtLeast('head_coach');
+  listEl.innerHTML = groups.map(g => `<div class="list-item"><span><b>Coach ${esc(names[g.c.coach_user_id] || 'Unknown')} + ${esc(g.f.facilities?.name || 'Facility')}</b> ${esc(g.c.start_time.slice(0, 5))}–${esc(g.c.end_time.slice(0, 5))} · ${esc(g.c.date)} <span class="tagPill">Pair</span><div class="muted">${esc(g.c.players?.name ? 'For ' + g.c.players.name + ' · ' : '')}Requested by ${esc(names[g.c.requested_by] || 'someone')}${g.c.purpose ? ' · ' + esc(g.c.purpose) : ''}</div></span>${canApprove ? `<span style="display:flex;gap:6px"><button class="btn small" data-approve-group="${esc(g.c.booking_group_id)}">Approve</button><button class="btn small danger" data-reject-group="${esc(g.c.booking_group_id)}">Reject</button></span>` : '<span class="role-tag">pending</span>'}</div>`).join('');
+  listEl.querySelectorAll('[data-approve-group]').forEach(b => b.onclick = () => openApproveGroupSheet(groups.find(g => g.c.booking_group_id === b.dataset.approveGroup), names));
+  listEl.querySelectorAll('[data-reject-group]').forEach(b => b.onclick = async () => {
+    const g = groups.find(x => x.c.booking_group_id === b.dataset.rejectGroup);
+    const reason = prompt('Reason for rejecting (optional, shown to the requester):'); if (reason === null) return;
+    const { data: n, error } = await supabase.rpc('decide_booking_group', { p_group: g.c.booking_group_id, p_status: 'rejected', p_reason: reason.trim() || null });
+    if (error) { showToast(error.message, 'error'); return; }
+    if (!n) { showToast('This request was already handled — refreshing.', 'error'); loadCombinedBookings(); return; }
+    showToast('Rejected.', 'ok');
+    notifyUser(g.c.requested_by, 'Coach + facility booking rejected', `${g.c.start_time.slice(0, 5)}–${g.c.end_time.slice(0, 5)} on ${g.c.date}${reason.trim() ? ' — ' + reason.trim() : ''}`, 'panel-my-booking');
+    loadCombinedBookings();
+  });
+}
+function openApproveGroupSheet(g, names) {
+  if (!g) return;
+  const cf = feeCents(g.coachRate, g.c.start_time, g.c.end_time), ff = feeCents(g.f.facilities?.hourly_rate_cents, g.c.start_time, g.c.end_time);
+  openSheet(sheetHead('Approve Coach + Facility') + `<p class="muted" style="margin-top:0">Coach ${esc(names[g.c.coach_user_id] || '')} + ${esc(g.f.facilities?.name || '')} · ${esc(g.c.start_time.slice(0, 5))}–${esc(g.c.end_time.slice(0, 5))} on ${esc(g.c.date)}${g.c.players?.name ? ' · For ' + esc(g.c.players.name) : ''}</p>
+    <p class="muted">Approving confirms both together. Rates come from the coach and facility settings: coach ${money(cf, 'INR')} + facility ${money(ff, 'INR')}.</p>
+    ${g.c.player_id ? `<div class="formgrid"><label>Invoice amount (₹) <span class="muted" style="font-weight:400;font-size:12px">(edit freely; blank or 0 = no charge)</span><input type="number" id="group-invoice-amount" min="0" step="1" value="${cf + ff ? Math.round((cf + ff) / 100) : ''}"></label></div>` : '<div class="muted">No linked player, so no invoice will be created.</div>'}
+    <button class="btn primary" id="group-approve-btn" style="margin-top:10px;width:auto">Approve both</button>`);
+  document.getElementById('group-approve-btn').addEventListener('click', async () => {
+    const { data: n, error } = await supabase.rpc('decide_booking_group', { p_group: g.c.booking_group_id, p_status: 'confirmed' });
+    if (error) { showToast(error.message, 'error'); return; }
+    if (!n) { showToast('This request was already handled — refreshing.', 'error'); closeSheet(); loadCombinedBookings(); return; }
+    const amt = parseFloat((document.getElementById('group-invoice-amount') || {}).value || '');
+    if (g.c.player_id && amt > 0) {
+      const { data: inv, error: ie } = await supabase.from('fee_invoices').insert({ org_id: currentOrgId, player_id: g.c.player_id, description: `Coach ${names[g.c.coach_user_id] || ''} + ${g.f.facilities?.name || 'facility'} — ${g.c.date}`, amount_cents: Math.round(amt * 100), due_date: g.c.date, created_by: session.user.id }).select();
+      if (ie) showToast('Approved, but invoice failed: ' + ie.message, 'error');
+      else if (inv?.length) await Promise.all([supabase.from('coach_bookings').update({ fee_invoice_id: inv[0].id }).eq('booking_group_id', g.c.booking_group_id), supabase.from('facility_bookings').update({ fee_invoice_id: inv[0].id }).eq('booking_group_id', g.c.booking_group_id)]);
+    }
+    showToast('Approved.', 'ok');
+    notifyUser(g.c.requested_by, 'Coach + facility booking approved', `${g.c.start_time.slice(0, 5)}–${g.c.end_time.slice(0, 5)} on ${g.c.date}`, 'panel-my-booking');
+    closeSheet(); loadCombinedBookings();
+  });
 }
 async function loadCoachBookings() {
   const listEl = document.getElementById('coach-bookings-list');
   listEl.innerHTML = '<div class="empty-state">Loading...</div>';
   const { data, error } = await supabase.from('coach_bookings')
     .select('id, date, start_time, end_time, status, purpose, requested_by, coach_user_id, player_id, players(name)')
-    .eq('org_id', currentOrgId).eq('status', 'pending').order('date').order('start_time');
+    .eq('org_id', currentOrgId).eq('status', 'pending').is('booking_group_id', null).order('date').order('start_time');
   if (error) { reportError(error, 'Coach bookings'); listEl.innerHTML = `<div class="empty-state">${error.message}</div>`; return; }
   if (!data.length) { listEl.innerHTML = '<div class="empty-state">No pending booking requests.</div>'; return; }
   const nameByUser = await profilesByIds([...data.map(b => b.requested_by), ...data.map(b => b.coach_user_id)]);
@@ -10289,10 +10460,12 @@ async function loadCoachBookings() {
 // invoice, for academies that don't charge separately for these.
 async function openApproveCoachBookingSheet(booking, nameByUser) {
   if (!booking) return;
+  const { data: cdr } = await supabase.from('coach_details').select('hourly_rate_cents').eq('org_id', currentOrgId).eq('user_id', booking.coach_user_id).maybeSingle();
+  const suggested = feeCents(cdr && cdr.hourly_rate_cents, booking.start_time, booking.end_time);
   openSheet(sheetHead('Approve Coach Booking') + `
     <p class="muted" style="margin-top:0;">Coach ${esc(nameByUser[booking.coach_user_id] || '')} · ${esc(booking.start_time.slice(0, 5))}–${esc(booking.end_time.slice(0, 5))} on ${esc(booking.date)}${booking.players?.name ? ' · For ' + esc(booking.players.name) : ''}</p>
     ${booking.player_id ? `<div class="formgrid">
-      <label>Invoice amount (₹) <span class="muted" style="font-weight:400; font-size:12px;">(optional — leave blank to approve with no charge)</span><input type="number" id="coach-booking-invoice-amount" min="0" step="1"></label>
+      <label>Invoice amount (₹) <span class="muted" style="font-weight:400; font-size:12px;">(optional — leave blank to approve with no charge)</span><input type="number" id="coach-booking-invoice-amount" min="0" step="1" value="${suggested ? Math.round(suggested / 100) : ''}"></label>
     </div>` : `<div class="muted">No linked player on this request, so no invoice can be generated — it'll be approved with no charge.</div>`}
     <button class="btn primary" id="coach-booking-approve-btn" style="margin-top:10px; width:auto;">Approve</button>`);
   document.getElementById('coach-booking-approve-btn').addEventListener('click', async () => {
@@ -10366,6 +10539,7 @@ function editFacility(f) {
   document.getElementById('facility-maintenance').value = f.maintenance_notes || '';
   document.getElementById('facility-open-time').value = f.open_time ? f.open_time.slice(0, 5) : '';
   document.getElementById('facility-close-time').value = f.close_time ? f.close_time.slice(0, 5) : '';
+  document.getElementById('facility-rate').value = f.hourly_rate_cents ? Math.round(f.hourly_rate_cents / 100) : '';
   document.querySelectorAll('.facility-closed-day-cb').forEach(cb => { cb.checked = (f.closed_days || []).includes(cb.value); });
   if (cache.branches.length) document.getElementById('facility-branch').value = f.branch_id || '';
   document.getElementById('save-facility-btn').textContent = 'Save changes';
@@ -10373,7 +10547,7 @@ function editFacility(f) {
 }
 document.getElementById('cancel-facility-btn').addEventListener('click', () => {
   editing.facilities = null;
-  ['facility-name', 'facility-capacity', 'facility-availability', 'facility-maintenance', 'facility-open-time', 'facility-close-time'].forEach(id => document.getElementById(id).value = '');
+  ['facility-name', 'facility-capacity', 'facility-availability', 'facility-maintenance', 'facility-open-time', 'facility-close-time', 'facility-rate'].forEach(id => document.getElementById(id).value = '');
   document.querySelectorAll('.facility-closed-day-cb').forEach(cb => { cb.checked = false; });
   if (cache.branches.length) document.getElementById('facility-branch').value = '';
   document.getElementById('save-facility-btn').textContent = 'Add facility';
@@ -10390,6 +10564,7 @@ document.getElementById('save-facility-btn').addEventListener('click', async () 
     maintenance_notes: document.getElementById('facility-maintenance').value.trim() || null,
     open_time: document.getElementById('facility-open-time').value || null,
     close_time: document.getElementById('facility-close-time').value || null,
+    hourly_rate_cents: document.getElementById('facility-rate').value ? Math.round(parseFloat(document.getElementById('facility-rate').value) * 100) : null,
     closed_days: Array.from(document.querySelectorAll('.facility-closed-day-cb:checked')).map(cb => cb.value),
   };
   if (cache.branches.length) row.branch_id = document.getElementById('facility-branch').value || null;
@@ -10732,6 +10907,8 @@ async function loadCoachesPanel() {
           <input type="time" class="coach-booking-open-input" value="${esc((detail.booking_open_time || '').slice(0, 5))}">
           <input type="time" class="coach-booking-close-input" value="${esc((detail.booking_close_time || '').slice(0, 5))}">
         </div>
+        <label class="field-label">Hourly rate for 1-on-1 (₹) <span class="muted" style="font-weight:400; font-size:12px;">(optional — pre-fills the invoice on approval)</span></label>
+        <input type="number" class="coach-rate-input" min="0" step="1" value="${detail.hourly_rate_cents ? Math.round(detail.hourly_rate_cents / 100) : ''}">
         <label class="field-label">Closed on</label>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(d => `<label style="display:flex; align-items:center; gap:4px; font-size:12px; font-weight:400;"><input type="checkbox" value="${d}" class="coach-closed-day-cb" ${(detail.booking_closed_days || []).includes(d) ? 'checked' : ''}>${d.slice(0, 3)}</label>`).join('')}
@@ -10748,6 +10925,7 @@ async function loadCoachesPanel() {
           booking_open_time: formDiv.querySelector('.coach-booking-open-input').value || null,
           booking_close_time: formDiv.querySelector('.coach-booking-close-input').value || null,
           booking_closed_days: Array.from(formDiv.querySelectorAll('.coach-closed-day-cb:checked')).map(cb => cb.value),
+          hourly_rate_cents: formDiv.querySelector('.coach-rate-input').value ? Math.round(parseFloat(formDiv.querySelector('.coach-rate-input').value) * 100) : null,
         }, { onConflict: 'org_id,user_id' });
         if (error) { showToast(error.message, 'error'); return; }
         loadCoachesPanel();
