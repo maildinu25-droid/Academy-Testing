@@ -487,7 +487,7 @@
 .pgTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .pgTools>.btn{width:auto}
 .pgTools>.btn.primary{flex:1 1 auto;max-width:360px}
-.panelToolbar.pgTools .btn.primary:first-child{flex:1 1 auto}
+
 .actHold,.kHidden{display:none!important}
 .kebabWrap{position:relative;flex:0 0 auto}
 .kebabWrap>.btn{font-size:20px;line-height:1;letter-spacing:1px;width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;box-shadow:none}
@@ -546,6 +546,84 @@
 .qaGrid button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:50px;border:1px solid var(--surface-border);background:var(--navy-2);color:var(--text);border-radius:12px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer}
 .panel>h2.pgTitle>span[aria-hidden]{display:none}
 .addHidden{display:none!important}
+@media print{body>*:not(#print-area){display:none!important}#print-area{position:static!important;padding:0!important;width:auto!important}}
+/* ===== Individual-app typography, sizing & controls (pass 2) ===== */
+body{font-size:16px}
+#main-nav button,nav button{font-size:15.5px}
+.navGroupLabel{font-size:11.5px}
+#org-role-badge{font-size:11px}
+.btn{font-size:16px;font-weight:750;padding:11px 15px}
+.btn.small{font-size:13px;padding:8px 14px}
+input,select,textarea{font-size:16px;font-weight:500;padding:11px 12px;border-radius:10px}
+label.field-label{font-size:14px;color:var(--text);opacity:.85}
+.filterCard label,.formgrid label{font-size:14px;font-weight:650}
+.panel>h2.pgTitle{font-size:28px;letter-spacing:-.3px;margin:0 0 6px}
+.pgSub{font-size:16px}
+.pgTools>.btn.primary{flex:0 0 auto;max-width:none}
+.sectionHeading{font-size:19px;font-weight:800}
+.itemCard .itemMain b,.entityCard .entityHead b{font-size:16px}
+.itemCard .itemMain .muted,.itemCard .itemMain small{font-size:12.5px}
+.itemToolbar .btn,.itemCard .itemToolbar .btn,.entityCard .itemToolbar .btn{font-size:15px;min-height:40px;padding:8px 16px}
+.kebabWrap>.btn{width:40px;height:40px}
+.kebabMenu button{font-size:13.5px}
+.chip,.chipRow button{border:1px solid var(--surface-border);background:transparent;color:var(--text-dim);border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.chip.on,.chipRow button.on{background:var(--green);border-color:var(--green);color:#fff}
+.chip.on span{opacity:.85}
+.chipBar{gap:8px;margin:10px 0 12px}
+.list-item{font-size:15px}
+.stat-card .label{font-size:11px}
+#topbar .brand small{text-transform:uppercase}
+#profile-badge.pbCircle{width:38px;height:38px;border-radius:50%;background:var(--mint);color:var(--green);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;padding:0;max-width:none;border:1px solid var(--surface-border)}
+.monthHead{font-size:15px}
+@media(max-width:560px){.btn{font-size:15.5px}.pgTools>.btn.primary{flex:1 1 auto}.panel>h2.pgTitle{font-size:26px}}
+/* ===== pass 3 ===== */
+.rptCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;padding:2px 2px 6px}
+.reportCard{cursor:pointer;padding:14px 16px!important;border-radius:14px!important;box-shadow:none!important;transition:.15s}
+.reportCard:hover{border-color:var(--surface-border-hover)}
+.reportCard b{display:block;font-size:15px;margin-bottom:4px}
+.reportCard p{margin:0;font-size:12.5px;color:var(--text-dim);line-height:1.4}
+.rptGroups .rptItems{padding:0 8px 8px;display:block}
+.rptOv{display:none;position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.6);align-items:flex-start;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px;overflow-y:auto}
+.rptOv.open{display:flex}
+.rptBox{background:var(--navy-2);border:1px solid var(--surface-border);border-radius:20px;width:100%;max-width:880px;padding:18px 18px 12px;box-shadow:var(--shadow);margin:auto 0}
+.rptHd{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.rptHd .rptTtl{flex:1;margin:0;font-size:22px}
+.rptSlot .filterCard{background:transparent;border:0;box-shadow:none;padding:0;margin:0 0 10px}
+.rptBox.rptRun .rptSlot .filterCard>:not(.panelToolbar){display:none!important}
+.rptBox.rptRun .rptSlot .filterCard .panelToolbar{position:sticky;bottom:0;background:var(--navy-2);padding:10px 0;margin:8px 0 0;z-index:3;border-top:1px solid var(--surface-border)}
+body.rptLock{overflow:hidden}
+.rptBox .xBtn{width:38px;height:38px;border-radius:50%}
+.list-item>.actions{flex-wrap:nowrap}
+.reportCard{background:var(--surface);border:1px solid var(--surface-border)}
+.rptBox:not(.rptRun) .rptSlot .panelToolbar button:not(#run-report-btn){display:none!important}
+
+.mRow{background:var(--navy-2);border:1px solid var(--surface-border);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.mHead{display:flex;align-items:center;gap:10px}
+.rBadge{flex:0 0 30px;width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;background:var(--text-dim)}
+.rBadge.W{background:var(--green)}.rBadge.L{background:var(--danger)}.rBadge.D{background:var(--gold)}
+.mRow{min-width:0;max-width:100%;overflow:visible}#matches-list{min-width:0;max-width:100%}.mHead>*{min-width:0}.mMain{flex:1 1 0;min-width:0;overflow:hidden;cursor:pointer}.mHead .itemToolbar{flex:0 0 auto}.mMain b{font-size:16px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mMain .muted{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mDet{display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--surface-border)}
+.mRow.open .mDet{display:block}
+.mHead .itemToolbar{margin:0!important;border:0!important;padding:0!important;width:auto!important}
+#sheet select,.formgrid select,.form-card select,.filterCard select,.fpanel select{width:100%}
+#sheet label{font-size:14px;font-weight:650}
+.fpLabel{display:block;font-weight:650;font-size:14px;margin-bottom:8px}
+.fpTrigger{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:var(--surface);border:1px solid var(--surface-border);color:var(--text);border-radius:12px;padding:12px 14px;font-size:16px;font-weight:500;cursor:pointer;font-family:inherit;box-shadow:none}
+.fpTrigger .muted{color:var(--text-dim)}.fpChev{color:var(--text-dim)}
+.fpPanel{margin-top:6px;background:var(--surface);border:1px solid var(--surface-border);border-radius:12px;padding:6px;max-height:340px;overflow-y:auto}
+.fpRow{display:flex;align-items:center;gap:12px;padding:11px 10px;border-radius:10px;cursor:pointer}
+.fpRow:hover{background:var(--navy-2)}
+.fpBox{flex:0 0 22px;width:22px;height:22px;border:2px solid var(--surface-border-hover);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#04130d}
+.fpRow.on .fpBox{background:var(--green);border-color:var(--green)}
+.fpName{flex:1 1 auto;font-weight:500}.fpTag{font-size:11.5px;color:var(--green);font-weight:700}
+.fpMini{background:none;border:1px solid var(--surface-border);color:var(--green);border-radius:999px;padding:3px 9px;font-size:12.5px;cursor:pointer;width:auto;font-family:inherit}
+.fpX{opacity:.7;font-size:18px;line-height:1;padding:0 6px}
+.fpAdd{display:flex;gap:8px;padding:8px 4px 0}.fpAdd input{margin:0}.fpAdd .btn{width:auto}
+.fpDone{width:100%;margin-top:8px}
+.mRow .sChev{display:inline-block;transition:.15s}.mRow.open .sChev{transform:rotate(90deg)}
+.sRow .mMain b{white-space:normal;overflow:visible}
+.sRow .mHead{align-items:flex-start}
+.sRow .mMain .tagPill{margin-top:4px;display:inline-block}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -570,7 +648,7 @@
       <button class="btn small ghost" id="signup-btn">Create test account</button>
     </div>
     <div class="status-msg" id="auth-status"></div>
-    <p style="font-size:11px; color:var(--text-dim); opacity:0.5; margin-top:16px;" id="testing-build-stamp">build 2026-12-10-22:58 (Combined coach + facility booking, customisable rates, coach sessions block 1-on-1 slots)</p>
+    <p style="font-size:11px; color:var(--text-dim); opacity:0.5; margin-top:16px;" id="testing-build-stamp">build 2026-12-11-00:50 (Combined coach + facility booking, customisable rates, coach sessions block 1-on-1 slots)</p>
   </div>
 </div>
 
@@ -1408,7 +1486,7 @@ const SUPABASE_URL = 'https://tjcrpnwmaadfcvdbthaz.supabase.co';
 // instead of silently staying stale. version.json must be redeployed
 // alongside this file on every future update, with a matching bump to
 // APP_BUILD_VERSION below — these two must always move together.
-const APP_BUILD_VERSION = '2026-12-10-22:58';
+const APP_BUILD_VERSION = '2026-12-11-00:50';
 async function checkForUpdate() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' });
@@ -5541,24 +5619,30 @@ function sessionItemCard(s) {
   for (const eq of equipmentUsed) tags += `<span class="tagPill">🎒 ${esc(eq.name)}</span>`;
   if (showReflectionStatus) tags += reflected ? `<span class="tagPill">✓ Reflected</span>` : `<span class="tagPill" style="background:var(--danger-tint); color:var(--danger);">Reflection pending</span>`;
 
-  const card = document.createElement('div'); card.className = 'itemCard';
+  const card = document.createElement('div'); card.className = 'mRow sRow';
+  const metaTxt = `${s.date}${s.time ? ' \u00b7 ' + String(s.time).slice(0, 5) : ''}${s.duration ? ' \u00b7 ' + s.duration + 'm' : ''} \u00b7 ${nameById(cache.teams, s.team_id)}`;
+  const reflTag = showReflectionStatus ? (reflected ? '<div><span class="tagPill">\u2713 Reflected</span></div>' : '<div><span class="tagPill" style="background:var(--danger-tint); color:var(--danger);">Reflection pending</span></div>') : '';
   card.innerHTML = `
-    <div class="itemMain">
-      <b>${esc(label)}</b>
-      <div class="muted">${esc(s.date)}${s.duration ? ' · ' + esc(String(s.duration)) + ' min' : ''} · ${esc(nameById(cache.teams, s.team_id))}</div>
-      ${s.objectives ? `<small>${esc(s.objectives)}</small>` : ''}
-      <div style="margin-top:6px;">${tags}</div>
-    </div>
-    <div class="itemToolbar">
+    <div class="mHead">
+      <div class="mMain" role="button" tabindex="0"><b>${esc(label)}${s.focus ? ' \u00b7 ' + esc(s.focus) : ''} <span class="muted sChev">\u203a</span></b><div class="muted">${esc(metaTxt)}</div>${reflTag}</div>
+      <div class="itemToolbar">
+      <button type="button" class="btn ghost" data-act="view">View</button>
       <button type="button" class="btn ghost" data-act="share">Share</button>
-      <button type="button" class="btn" data-act="live">▶ Go live</button>
-      <button type="button" class="btn ghost" data-act="timer">⏱ Timer</button>
-      <button type="button" class="btn ghost" data-act="ground">🖨 Sheet</button>
-      <button type="button" class="btn ghost" data-act="remind">📅 Remind</button>
+      <button type="button" class="btn" data-act="live">\u25B6 Go live</button>
+      <button type="button" class="btn ghost" data-act="timer">\u23F1 Timer</button>
+      <button type="button" class="btn ghost" data-act="ground">\uD83D\uDDA8 Sheet</button>
+      <button type="button" class="btn ghost" data-act="remind">\uD83D\uDCC5 Remind</button>
       <button type="button" class="btn ghost" data-act="duplicate">Copy</button>
       <button type="button" class="btn ghost" data-act="edit">Edit</button>
-      <button type="button" class="btn danger" data-act="delete">×</button>
+      <button type="button" class="btn danger" data-act="delete">\u00d7</button>
+      </div>
+    </div>
+    <div class="mDet itemMain">
+      ${s.objectives ? `<small>${esc(s.objectives)}</small>` : ''}
+      <div style="margin-top:6px;">${tags}</div>
     </div>`;
+  card.querySelector('[data-act="view"]').onclick = () => card.classList.toggle('open');
+  card.querySelector('.mMain').addEventListener('click', () => card.classList.toggle('open'));
   card.querySelector('[data-act="share"]').onclick = () => shareViaWhatsApp(sessionSummaryText(s));
   card.querySelector('[data-act="timer"]').onclick = () => openTimerSetup(s);
   card.querySelector('[data-act="live"]').onclick = () => lvStart(s.id);
@@ -5825,7 +5909,7 @@ function sessionFormHtml(s) {
       <label>Team<select id="sheet-session-team">${cache.teams.map(t => `<option value="${t.id}" ${s?.team_id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
       <label>Duration (minutes)<input type="number" id="sheet-session-duration" value="${s?.duration ?? 90}"></label>
       <div class="full" id="sheet-session-suggest"></div>
-      <label>Primary focus<select id="sheet-session-focus">${SESSION_FOCUS_OPTIONS.map(f => `<option ${s?.focus === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+      <input type="hidden" id="sheet-session-focus" data-fp="1" value="${esc(s?.focus || '')}">
       <label class="full">Venue <span class="muted" style="font-weight:400; font-size:12px;">(free text — for an opponent's ground, etc.)</span><input id="sheet-session-venue" value="${esc(s?.venue || '')}"></label>
       <label class="full">Lead coach <span class="muted" style="font-weight:400; font-size:12px;">(blocks this coach's 1-on-1 booking slots during the session)</span><select id="sheet-session-coach">${(cache.sessionCoaches || []).map(c => `<option value="${c.id}" ${(s?.coach_user_id || s?.created_by || session.user.id) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
       <label class="full">Facility used <span class="muted" style="font-weight:400; font-size:12px;">(optional — links this session to a tracked net/ground for usage reporting)</span><select id="sheet-session-facility"><option value="">— Not a tracked facility —</option>${cache.facilities.map(f => `<option value="${f.id}" ${s?.facility_id === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
@@ -6634,16 +6718,21 @@ function matchCardHtml(m) {
   const bowlingReview = Array.isArray(m.bowling_review) ? m.bowling_review : [];
   const totalRuns = battingReview.reduce((s, b) => s + (Number(b.runs) || 0), 0);
   const totalWickets = bowlingReview.reduce((s, b) => s + (Number(b.wickets) || 0), 0);
-  const card = document.createElement('div'); card.className = 'entityCard';
+  const card = document.createElement('div'); card.className = 'mRow';
+  const bl = outcome === 'win' ? 'W' : outcome === 'loss' ? 'L' : outcome === 'draw' ? 'D' : '\u2013';
   card.innerHTML = `
-    <div class="entityHead">
-      <div><b>${esc(m.custom_team_name || nameById(cache.teams, m.team_id) || 'My Team')} vs ${esc(m.opponent || 'Opposition')}</b><div class="muted">${esc(m.date || '')}${m.venue ? ' · ' + esc(m.venue) : ''}${m.format ? ' · ' + esc(m.format) : ''}</div></div>
-      <span class="tagPill" style="${outcome === 'win' ? '' : outcome === 'loss' ? 'background:var(--danger-tint); color:var(--danger);' : ''}">${esc(m.result ? (outcome ? outcome[0].toUpperCase() + outcome.slice(1) : 'Result logged') : 'No result yet')}</span>
+    <div class="mHead">
+      <span class="rBadge ${bl}" title="${esc(outcome || 'No result yet')}">${bl}</span>
+      <div class="mMain" role="button" tabindex="0"><b>${esc(m.custom_team_name || nameById(cache.teams, m.team_id) || 'My Team')} vs ${esc(m.opponent || 'Opposition')}</b><div class="muted">${esc(m.date || '')}${matchScoreText(m) ? ' \u00b7 ' + esc(matchScoreText(m)) : ''}${m.venue ? ' \u00b7 ' + esc(m.venue) : ''}</div></div>
+      <div class="itemToolbar" data-allk="1"></div>
     </div>
-    ${matchScoreText(m) ? `<div style="margin-top:8px;font-weight:600;font-size:13px">${esc(matchScoreText(m))}</div>` : ''}
-    <p style="margin-top:4px; font-size:13px; color:var(--text-dim);">${esc(m.result || 'No result recorded')}</p>
-    ${(battingReview.length || bowlingReview.length) ? `<div class="muted">${battingReview.length ? totalRuns + ' runs (' + battingReview.length + ' bat)' : ''}${battingReview.length && bowlingReview.length ? ' · ' : ''}${bowlingReview.length ? totalWickets + ' wkts (' + bowlingReview.length + ' bowl)' : ''}</div>` : ''}
-    <div class="itemToolbar" style="margin-top:10px;"></div>`;
+    <div class="mDet">
+      ${m.format ? `<div class="muted">${esc(m.format)}${m.venue ? ' \u00b7 ' + esc(m.venue) : ''}</div>` : ''}
+      ${matchScoreText(m) ? `<div style="margin-top:6px;font-weight:600;font-size:13px">${esc(matchScoreText(m))}</div>` : ''}
+      <p style="margin:4px 0 0; font-size:13px; color:var(--text-dim);">${esc(m.result || 'No result recorded')}</p>
+      ${(battingReview.length || bowlingReview.length) ? `<div class="muted" style="margin-top:4px">${battingReview.length ? totalRuns + ' runs (' + battingReview.length + ' bat)' : ''}${battingReview.length && bowlingReview.length ? ' \u00b7 ' : ''}${bowlingReview.length ? totalWickets + ' wkts (' + bowlingReview.length + ' bowl)' : ''}</div>` : ''}
+    </div>`;
+  card.querySelector('.mMain').addEventListener('click', () => card.classList.toggle('open'));
   const toolbar = card.querySelector('.itemToolbar');
   const dupBtn = document.createElement('button'); dupBtn.type = 'button'; dupBtn.className = 'btn ghost'; dupBtn.textContent = 'Duplicate';
   dupBtn.onclick = () => openMatchForm({ ...m, id: undefined, date: new Date().toISOString().slice(0, 10), result: null, our_runs: null, our_wkts: null, our_overs: null, opp_runs: null, opp_wkts: null, opp_overs: null, innings: null, action_items: null, batting_review: null, bowling_review: null, fielding_review: null, batting_ratings: null, bowling_ratings: null, fielding_ratings: null, playing_xi: [] });
@@ -10248,12 +10337,19 @@ const PC_IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.pla
 function pcPrint(title, pageCss) {
   if (!PC_IS_IOS) { try { PC_NATIVE_PRINT(); } catch (e) { showToast('Could not open the print dialog: ' + e.message, 'error'); } return; }
   const pa = document.getElementById('print-area');
-  const doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title || 'Report') + '</title><style>body{font-family:-apple-system,system-ui,sans-serif;margin:14px;color:#111;background:#fff}table{border-collapse:collapse}img{max-width:100%}.pcbar{position:sticky;top:0;background:#fff;padding:8px 0;border-bottom:1px solid #ddd;margin-bottom:10px}@media print{.pcbar{display:none}' + (pageCss || '') + '}</style></head><body><div class="pcbar"><button onclick="window.print()" style="font-size:16px;padding:8px 14px">Print / Save PDF</button> <span style="color:#666;font-size:13px">Or use Share, then Print or Save to Files.</span></div>' + pa.innerHTML + '</body></html>';
+  const doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title || 'Report') + '</title><style>' + PC_PRINT_CSS + 'body{font-family:-apple-system,system-ui,sans-serif;margin:14px;color:#111;background:#fff}table{border-collapse:collapse}img{max-width:100%}.pcbar{position:sticky;top:0;background:#fff;padding:8px 0;border-bottom:1px solid #ddd;margin-bottom:10px}@media print{.pcbar{display:none}' + (pageCss || '') + '}</style></head><body><div class="pcbar"><button onclick="window.print()" style="font-size:16px;padding:8px 14px">Print / Save PDF</button> <span style="color:#666;font-size:13px">Or use Share, then Print or Save to Files.</span></div><div id="print-area">' + pa.innerHTML + '</div></body></html>';
   let url = ''; try { url = URL.createObjectURL(new Blob([doc], { type: 'text/html' })); } catch (e) { /* ignore */ }
   openSheet(sheetHead('Ready to print') + '<p style="margin-top:0">Your report is ready. Tap Print. If nothing opens, use the page link, then Share and choose Print or Save to Files.</p><button type="button" class="btn primary" id="pcp-go" style="width:100%">Print</button>' + (url ? `<a href="${url}" target="_blank" rel="noopener" class="btn ghost" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Open as page (Share, Print or Save PDF)</a>` : '') + (navigator.share ? '<button type="button" class="btn ghost" id="pcp-share" style="width:100%;margin-top:10px">Share as file</button>' : ''));
   document.getElementById('pcp-go').onclick = () => { try { PC_NATIVE_PRINT(); } catch (e) { showToast('Print is blocked: ' + e.message + '. Use the page link instead.', 'error'); } };
   const sh = document.getElementById('pcp-share'); if (sh) sh.onclick = async () => { try { const f = new File([doc], (title || 'report').replace(/[^\w\- ]+/g, '') + '.html', { type: 'text/html' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: title || 'Report' }); else await navigator.share({ title: title || 'Report', url }); } catch (e) { /* cancelled */ } };
 }
+const PC_PRINT_CSS = '\n    #print-area{font-family:\'Inter\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Arial,sans-serif;color:#18211e;font-size:10.5pt;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    #print-area *{box-shadow:none!important;box-sizing:border-box}\n    #print-area .pbHero{border-radius:14px;padding:16px 20px;color:#fff;margin:0 0 12px;display:flex;align-items:center;gap:14px;break-inside:avoid}\n    #print-area .pbHero img{height:44px;background:#fff;border-radius:8px;padding:4px;object-fit:contain}\n    #print-area .pbHero small{color:#fff!important;display:block;font-size:8pt;letter-spacing:.14em;text-transform:uppercase;opacity:.8;font-weight:700}\n    #print-area .pbHero b{display:block;font-family:\'Sora\',\'Inter\',sans-serif;font-size:19pt;line-height:1.15;margin:2px 0}\n    #print-area .pbHero span{font-size:9pt;opacity:.85}\n    #print-area .pbBody{padding:0 2px}\n    #print-area h1,#print-area h2,#print-area h3,#print-area .sectionHeading,#print-area .rx-sec{margin:16px 0 8px;font-family:\'Inter\',sans-serif;font-size:10.5pt;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#047857;display:flex;gap:10px;align-items:center;border:0;padding:0;break-after:avoid}\n    #print-area h1:after,#print-area h2:after,#print-area h3:after,#print-area .sectionHeading:after,#print-area .rx-sec:after{content:"";flex:1;height:2px;background:#d1fae5}\n    #print-area .stats-grid,#print-area .rx-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0 12px}\n    #print-area .stat-card,#print-area .rx-kpi>div{display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;text-align:center;gap:3px;border:1px solid #dcebe4!important;border-radius:12px!important;background:#f4f8f6!important;padding:10px 6px!important;break-inside:avoid}\n    #print-area .stat-card .num,#print-area .rx-kpi b{font-family:\'Sora\',\'Inter\',sans-serif;font-size:20pt!important;line-height:1!important;font-weight:800;color:#067a56!important;margin:0!important}\n    #print-area .stat-card .label,#print-area .rx-kpi span{font-size:8.5pt!important;text-transform:uppercase;letter-spacing:.07em;font-weight:700;color:#51667a!important;opacity:1!important}\n    #print-area .list-item,#print-area .itemCard,#print-area .entityCard,#print-area .card{background:#fff!important;border:1px solid #e3ece8!important;border-radius:10px!important;color:#18211e!important;padding:8px 12px!important;margin:0 0 6px!important;break-inside:avoid}\n    #print-area .muted,#print-area .role-tag,#print-area small{color:#56625d!important}\n    #print-area table,#print-area .rx-t{width:100%;border-collapse:collapse;font-size:9pt}\n    #print-area th,#print-area .rx-t th{font-size:7.5pt;letter-spacing:.06em;text-transform:uppercase;color:#556!important;text-align:left;padding:4px 5px;border:0;border-bottom:2px solid #d9e4df;background:transparent!important;font-weight:800}\n    #print-area td,#print-area .rx-t td{padding:5px;border:0;border-bottom:1px solid #e3ece8;vertical-align:top}\n    #print-area tr{break-inside:avoid}\n    #print-area .rx-t th,#print-area .rx-t td{text-align:right}#print-area .rx-t th:first-child,#print-area .rx-t td:first-child{text-align:left}\n    #print-area .tag{display:inline-block;border:1px solid #d9e4df;background:rgba(16,185,129,.12);color:#067a56!important;border-radius:999px;padding:1px 8px;font-size:8.5pt;font-weight:600}\n    #print-area .pbFoot{margin-top:14px;padding-top:8px;border-top:1px solid #d9e4df;font-size:8.5pt;color:#777}\n    #print-area button,#print-area .rx-noprint,#print-area .noPrint{display:none!important}\n    ';
+function pcFootStyle(title) {
+  let st = document.getElementById('pgFootStyle'); if (!st) { st = document.createElement('style'); st.id = 'pgFootStyle'; document.head.appendChild(st); }
+  const t = String(title || 'Report').replace(/["\\\n]/g, ' ');
+  st.textContent = '@page{margin:12mm 12mm 16mm;@bottom-left{content:"' + t + ' \u00b7 Generated ' + new Date().toLocaleDateString('en-GB') + '";font:7.5pt sans-serif;color:#777}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:7.5pt sans-serif;color:#777}}';
+}
+window.addEventListener('afterprint', () => { const st = document.getElementById('pgFootStyle'); if (st) st.textContent = ''; });
 let PW_ORG = null;
 async function printWithBranding(title, contentHtml, opts) {
   let org = PW_ORG && PW_ORG.id === currentOrgId ? PW_ORG : null;
@@ -10266,18 +10362,16 @@ async function printWithBranding(title, contentHtml, opts) {
   const brandColor = org?.brand_color || '#10b981';
   const printArea = document.getElementById('print-area');
   printArea.innerHTML = `
-    <div style="display:flex; align-items:center; gap:12px; border-bottom:2px solid ${brandColor}; padding-bottom:12px; margin-bottom:16px;">
-      ${org?.logo_url ? `<img src="${esc(org.logo_url)}" style="height:48px; object-fit:contain;">` : ''}
-      <div>
-        <div style="font-size:20px; font-weight:700; color:${brandColor};">${esc(org?.name || '')}</div>
-        <div style="font-size:14px; color:#555;">${esc(title)}</div>
-      </div>
-    </div>
-    <div style="font-size:12px; color:#777; margin-bottom:16px;">Generated ${new Date().toLocaleString()}</div>
-    <div>${contentHtml}</div>
-    ${org?.report_footer ? `<div style="margin-top:24px; padding-top:12px; border-top:1px solid #ddd; font-size:12px; color:#777;">${esc(org.report_footer)}</div>` : ''}
-  `;
-  let ps = null;
+        <style>${PC_PRINT_CSS}</style>
+        <div class="pbHero" style="background:linear-gradient(135deg, color-mix(in srgb, ${brandColor} 45%, #03140f), color-mix(in srgb, ${brandColor} 80%, #03140f)); background-color:${brandColor};">
+          ${org?.logo_url ? `<img src="${esc(org.logo_url)}">` : ''}
+          <div><small>${esc(org?.name || 'Report')}</small><b>${esc(title)}</b><span>Generated ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+        </div>
+        <div class="pbBody">${contentHtml}</div>
+        ${org?.report_footer ? `<div class="pbFoot">${esc(org.report_footer)}</div>` : ''}
+      `;
+      pcFootStyle(title);
+      let ps = null;
   if (opts) { ps = document.createElement('style'); ps.textContent = `@page{size:${opts.paper} ${opts.orient};margin:12mm}@media print{#print-area{zoom:${(opts.zoom || 100) / 100}}}`; document.head.appendChild(ps); }
   pcPrint(title, opts ? `@page{size:${opts.paper} ${opts.orient};margin:12mm}` : '');
   if (ps) setTimeout(() => ps.remove(), 1500);
@@ -13839,7 +13933,7 @@ function enhFilter(fc){
   if(!sLab&&!others.length)return;
   fc.classList.add('fbWrap');
   var bar=document.createElement('div');bar.className='fbar';
-  if(sLab){var inp=sLab.querySelector('input');inp.style.marginTop='0';var ph=(sLab.firstChild&&sLab.firstChild.nodeType===3?sLab.firstChild.nodeValue.trim():'');if(!inp.placeholder&&ph)inp.placeholder='Search '+ph.toLowerCase()+'...';bar.appendChild(inp);sLab.classList.add('kHidden');}
+  if(sLab){var inp=sLab.querySelector('input');inp.style.marginTop='0';var ph=(sLab.firstChild&&sLab.firstChild.nodeType===3?sLab.firstChild.nodeValue.trim():'');if(!inp.placeholder&&ph)inp.placeholder='Search '+ph.toLowerCase()+'...';else if(inp.placeholder&&!/^search/i.test(inp.placeholder))inp.placeholder='Search '+inp.placeholder.charAt(0).toLowerCase()+inp.placeholder.slice(1);bar.appendChild(inp);sLab.classList.add('kHidden');}
   var fb=document.createElement('button');fb.type='button';fb.className='btn ghost';fb.textContent='Filters';
   var panel=document.createElement('div');panel.className='card fpanel';var pg=document.createElement('div');pg.className='formgrid';panel.appendChild(pg);
   others.forEach(function(l){pg.appendChild(l)});
@@ -13873,7 +13967,7 @@ function enhRowTools(tb){
   var btns=qsa(':scope>button,:scope>.btn',tb).filter(function(b){return !b.closest('.kebabWrap')});
   if(btns.length<2)return;
   var lead=null;
-  for(var i=0;i<btns.length;i++){if(/^\s*(view|open|edit)\b/i.test(btns[i].textContent)&&!btns[i].classList.contains('danger')){lead=btns[i];break}}
+  if(!tb.dataset.allk)for(var i=0;i<btns.length;i++){if(/^\s*(view|open|edit)\b/i.test(btns[i].textContent)&&!btns[i].classList.contains('danger')){lead=btns[i];break}}
   var rest=btns.filter(function(b){return b!==lead});
   var hold=holdIn(tb,rest);
   tb.insertBefore(kebab(rest),hold);
@@ -13964,14 +14058,165 @@ function run(){
   });
   qsa('#main .panel:not(#panel-dashboard):not(#panel-my-dashboard) .itemToolbar').forEach(enhRowTools);
   qsa('#main .monthHead').forEach(enhMonth);
-  buildBottom();markBottom();
+  buildBottom();markBottom();badge();
 }
+function badge(){var pb=document.getElementById('profile-badge');if(!pb)return;var t=pb.textContent.trim();if(!t||pb.querySelector('*'))return;if(t.length<=1&&pb.classList.contains('pbCircle'))return;pb.title=t;pb.textContent=t.charAt(0).toUpperCase();pb.classList.add('pbCircle');}
+(function(){var pb=document.getElementById('profile-badge');if(pb)new MutationObserver(badge).observe(pb,{childList:true,characterData:true,subtree:true})})();
 function sched(){if(pending)return;pending=true;requestAnimationFrame(run)}
 var main=document.getElementById('main');
 if(main){new MutationObserver(sched).observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:['class']})}
 var nav=document.getElementById('main-nav');
 if(nav)new MutationObserver(sched).observe(nav,{attributes:true,subtree:true,attributeFilter:['style']});
-run();
+window.__dz={kebab:kebab,goPanel:goPanel,qs:qs,qsa:qsa};run();
+})();
+</script>
+<script>
+/* ===== Individual-app parity, pass 3: nav order/names, row menus, report sheet ===== */
+(function(){
+var D=window.__dz;if(!D)return;
+var qs=D.qs,qsa=D.qsa;
+/* ---------- nav: individual-app order + names ---------- */
+var NAMES={'panel-sessions':'Session Plans','panel-reflections':'Self Reflections','panel-analysis':'Analysis Tools','panel-reports':'Professional Reports'};
+var ORDER=[[null,['panel-dashboard']],
+['Plan',['panel-sessions','panel-drills','panel-calendar','panel-camps','panel-search']],
+['People & Teams',['panel-players','panel-teams-seasons','panel-coaches']],
+['Performance',['panel-matches','panel-assessments','panel-reflections','panel-development','panel-testing']],
+['Insights',['panel-analysis','panel-reports','panel-alerts','panel-activity']],
+['Resources',['panel-equipment','panel-facilities','panel-booking','panel-fees']],
+['Settings',['panel-branches','panel-members','panel-branding','panel-subscription','panel-platform-admin','panel-profile']],
+['My Portal',['panel-my-dashboard','panel-my-schedule','panel-my-development','panel-my-booking']]];
+(function nav(){
+  var n=qs('#main-nav');if(!n)return;
+  var btn={},lab={};
+  qsa('button[data-panel]',n).forEach(function(b){btn[b.dataset.panel]=b});
+  qsa('.navGroupLabel',n).forEach(function(l){lab[l.textContent.trim().replace(/&amp;/g,'&')]=l});
+  var used={};
+  ORDER.forEach(function(g){
+    if(g[0]&&lab[g[0]]){n.appendChild(lab[g[0]]);used['L'+g[0]]=1}
+    g[1].forEach(function(id){if(btn[id]){n.appendChild(btn[id]);used[id]=1}});
+  });
+  qsa('button[data-panel]',n).forEach(function(b){});
+  Object.keys(btn).forEach(function(id){if(!used[id])n.appendChild(btn[id])});
+  Object.keys(NAMES).forEach(function(id){var b=btn[id];if(!b)return;for(var i=b.childNodes.length-1;i>=0;i--){var x=b.childNodes[i];if(x.nodeType===3&&x.nodeValue.trim()){x.nodeValue=NAMES[id];break}}});
+  var first=n.querySelector('.navGroupLabel');
+})();
+var TITLES={'panel-sessions':'Session Plans','panel-analysis':'Analysis Tools','panel-reports':'Professional Reports'};
+Object.keys(TITLES).forEach(function(id){var h=qs('#'+id+'>h2');if(h){h.dataset.t3=TITLES[id];}});
+function retitle(){Object.keys(TITLES).forEach(function(id){var h=qs('#'+id+'>h2.pgTitle');if(h&&h.textContent.trim()!==TITLES[id]&&!h.dataset.t3d){h.dataset.t3d='1';h.textContent=TITLES[id]}})}
+/* ---------- list-item link buttons -> kebab ---------- */
+function enhListItems(){
+  qsa('#main .panel:not(#panel-dashboard):not(#panel-my-dashboard) .list-item>.actions').forEach(function(a){
+    if(a.dataset.dz3)return;a.dataset.dz3='1';
+    var bs=qsa(':scope>button.link-btn',a);if(!bs.length)return;
+    var hold=document.createElement('div');hold.className='actHold';bs.forEach(function(b){hold.appendChild(b)});a.appendChild(hold);
+    a.appendChild(D.kebab(bs));
+  });
+}
+/* ---------- reports: description cards + options/report sheet ---------- */
+var DESC={
+'full-overview':'Teams, players, coaching staff, sessions, matches and development at a glance.',
+'team-comparison':'Compare every team side by side on results, attendance and training.',
+'branch-summary':'Roll up each location: teams, players, sessions and results.',
+'trends-analytics':'Six-month trends in sessions, results and attendance.',
+'team-report':'Roster, match record, runs and wickets for and against, and leaders.',
+'player-development':'Player profile, assessments, development plans and match record.',
+'analysis-summary':'Summary of video and ball-tracking analysis logged.',
+'attendance-report':'Session attendance rate per player, sorted lowest first.',
+'assessment-report':'Assessment coverage and full log across every player.',
+'rx-team':'Full team report with charts: form, trends, training vs results and player figures.',
+'rx-player':'Full player report with charts: batting, bowling, fielding and development.',
+'rx-tournament':'Full tournament report with results, standings and top performers.',
+'rx-insights':'Form, bowling and fielding insights across the squad.',
+'match-results':'Results summary across a period.',
+'match-report':'Scorecard, team scores, batting, bowling and fielding figures for one match.',
+'tournament-report':'Results, team runs and wickets, top performers and match log.',
+'season-analytics':'Sessions, matches and performance for a registered season.',
+'session-report':'Chronological summary of coaching sessions.',
+'monthly-coaching':'Sessions, hours, assessments, reflections and match results for a month.',
+'coach-development':'Coach workload, reflection history and learning.',
+'equipment-facilities':'Equipment inventory and facility details.',
+'facility-usage':'Facility usage and rotation across teams.',
+'fees-report':'Fees collected and outstanding balances.',
+'custom-report':'Pick the sections you want and build your own report.'};
+function enhReportSheet(){
+  var p=qs('#panel-reports');if(!p||p.dataset.rs)return;
+  var sel=qs('#report-type',p);var wrap=qs('.rptGroups',p);if(!sel||!wrap)return;
+  var card=sel.closest('.filterCard');var out=qs('#report-output',p);if(!card||!out)return;
+  p.dataset.rs='1';
+  var ov=document.createElement('div');ov.className='rptOv';ov.innerHTML='<div class="rptBox"><div class="rptHd"><button type="button" class="pgBack rptOpt" style="margin:0;display:none">‹ Options</button><h2 class="rptTtl">Report</h2><button type="button" class="xBtn rptX" aria-label="Close">×</button></div><div class="rptSlot"></div></div>';
+  document.body.appendChild(ov);
+  var slot=qs('.rptSlot',ov),box=qs('.rptBox',ov),ttl=qs('.rptTtl',ov),optb=qs('.rptOpt',ov);
+  slot.appendChild(card);slot.appendChild(out);
+  function show(){ov.classList.add('open');document.body.classList.add('rptLock')}
+  function hide(){ov.classList.remove('open');document.body.classList.remove('rptLock')}
+  qs('.rptX',ov).addEventListener('click',hide);
+  ov.addEventListener('click',function(e){if(e.target===ov)hide()});
+  optb.addEventListener('click',function(){box.classList.remove('rptRun');optb.style.display='none'});
+  var run=qs('#run-report-btn');
+  if(run)run.addEventListener('click',function(){box.classList.add('rptRun');optb.style.display='';});
+  /* replace item buttons with cards */
+  qsa('.rptItems',wrap).forEach(function(it){
+    var bs=qsa('button',it);var g=document.createElement('div');g.className='rptCards';
+    bs.forEach(function(b){
+      var c=document.createElement('div');c.className='card reportCard';c.setAttribute('role','button');c.tabIndex=0;
+      c.innerHTML='<b></b><p></p>';qs('b',c).textContent=b.textContent;qs('p',c).textContent=DESC[b.dataset.v]||'';
+      function go(){sel.value=b.dataset.v;sel.dispatchEvent(new Event('change',{bubbles:true}));ttl.textContent=b.textContent;box.classList.remove('rptRun');optb.style.display='none';out.innerHTML='';show();}
+      c.addEventListener('click',go);c.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+      g.appendChild(c);
+    });
+    it.innerHTML='';it.appendChild(g);
+  });
+  var sl=qs('.rptSel',card);if(sl)sl.style.display='none';
+  var gh=qs('.sectionHeading',p);
+}
+function runAll(){retitle();enhListItems();enhReportSheet()}
+var main=document.getElementById('main');
+if(main)new MutationObserver(function(){requestAnimationFrame(runAll)}).observe(main,{childList:true,subtree:true});
+runAll();
+})();
+</script>
+<script>
+/* ===== Session focus picker (ported from individual app) ===== */
+(function(){
+var BASE=["Batting","Bowling","Fielding","Wicketkeeping","Team","Fitness","Nets","Centre wicket practice","Match simulation","Practice match","Tactics / strategy","Mental skills","Recovery","Mixed"];
+function custom(){try{var c=JSON.parse(localStorage.getItem('pc_custom_focus'));return Array.isArray(c)?c:[]}catch(e){return[]}}
+function saveCustom(a){try{localStorage.setItem('pc_custom_focus',JSON.stringify(a))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var desc=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+function mount(inp){
+  if(inp.dataset.fpm)return;inp.dataset.fpm='1';
+  var wrap=document.createElement('div');wrap.id='focusPicker';wrap.className='full';
+  wrap.innerHTML='<span class="fpLabel">Session focus</span><div class="fpBody"></div>';
+  inp.parentNode.insertBefore(wrap,inp.nextSibling);
+  var body=wrap.querySelector('.fpBody'),open=false;
+  function sel(){var v=desc.get.call(inp);return v?v.split(' + ').map(function(x){return x.trim()}).filter(Boolean):[]}
+  function setSel(a){desc.set.call(inp,a.join(' + '));render()}
+  Object.defineProperty(inp,'value',{get:function(){return desc.get.call(this)},set:function(v){desc.set.call(this,v);render()},configurable:true});
+  function render(){
+    var s=sel(),cu=custom(),all=BASE.concat(cu),extra=s.filter(function(x){return all.indexOf(x)<0});all=all.concat(extra);
+    var pn=body.querySelector('.fpPanel'),st=pn?pn.scrollTop:0;
+    var h='<button type="button" class="fpTrigger" data-tog="1"><span class="'+(s.length?'':'muted')+'">'+(s.length?esc(s.join(' + ')):'Select focus')+'</span><span class="fpChev">'+(open?'▴':'▾')+'</span></button>';
+    if(open){h+='<div class="fpPanel">'+all.map(function(o){var on=s.indexOf(o)>=0,isC=cu.indexOf(o)>=0,prim=on&&s[0]===o;
+      return '<div class="fpRow'+(on?' on':'')+'" data-f="'+esc(o)+'"><span class="fpBox">'+(on?'✓':'')+'</span><span class="fpName">'+esc(o)+'</span>'+(prim&&s.length>1?'<span class="fpTag">Primary</span>':'')+(on&&!prim?'<button type="button" class="fpMini" data-mk="'+esc(o)+'">Make primary</button>':'')+(isC&&!on?'<span class="fpX" data-rm="'+esc(o)+'" title="Remove">×</span>':'')+'</div>'}).join('')+
+      '<div class="fpAdd"><input id="fpNew" maxlength="24" placeholder="Add your own, e.g. Death overs"><button type="button" class="btn ghost" data-add="1">Add</button></div><button type="button" class="btn fpDone" data-tog="1">Done</button></div>'}
+    body.innerHTML=h;var np=body.querySelector('.fpPanel');if(np)np.scrollTop=st;
+  }
+  body.addEventListener('click',function(e){
+    var t=e.target.closest('[data-tog]');if(t){open=!open;render();return}
+    var mk=e.target.closest('[data-mk]');if(mk){e.stopPropagation();var a=sel().filter(function(x){return x!==mk.dataset.mk});a.unshift(mk.dataset.mk);setSel(a);return}
+    var rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();if(confirm('Remove "'+rm.dataset.rm+'" from your focus options? Past sessions keep it.')){saveCustom(custom().filter(function(x){return x!==rm.dataset.rm}));render()}return}
+    if(e.target.closest('[data-add]')){addC();return}
+    var r=e.target.closest('.fpRow');if(r){var f=r.dataset.f,a2=sel(),i=a2.indexOf(f);if(i>=0)a2.splice(i,1);else a2.push(f);setSel(a2)}
+  });
+  body.addEventListener('keydown',function(e){if(e.target.id==='fpNew'&&e.key==='Enter'){e.preventDefault();addC()}});
+  function addC(){var i=body.querySelector('#fpNew');if(!i)return;var v=i.value.replace(/\s*\+\s*/g,' ').trim();if(!v)return;
+    var all=BASE.concat(custom());var ex=all.filter(function(x){return x.toLowerCase()===v.toLowerCase()})[0];
+    if(!ex){var c=custom();c.push(v);saveCustom(c);ex=v}
+    var a=sel();if(a.indexOf(ex)<0)a.push(ex);setSel(a)}
+  render();
+}
+var sh=document.getElementById('sheet');
+if(sh)new MutationObserver(function(){var i=document.querySelector('input#sheet-session-focus[data-fp]');if(i)mount(i)}).observe(sh,{childList:true,subtree:true});
 })();
 </script>
 </body>
