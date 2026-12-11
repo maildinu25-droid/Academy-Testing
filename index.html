@@ -300,6 +300,8 @@
   .calGrid .calDot.session { background: var(--green); }
   .calGrid .calDot.match { background: var(--blue); }
   .calGrid .calDot.fixture { background: var(--gold); }
+  .calGrid .calDot.reminder { background: #e5484d; }
+  .calGrid .calDot.event { background: #8e4ec6; }
   @media (max-width: 560px) { .calGrid .calCell { min-height: 42px; padding: 3px; } .calGrid .calCell .calDate { font-size: 10.5px; } }
 
   /* ---------- Bottom-sheet modal (forms open here, matching the individual app exactly) ---------- */
@@ -783,6 +785,7 @@ body.rptLock{overflow:hidden}
         </div>
       </div>
       <div class="panelToolbar">
+        <button class="btn primary" id="calendar-add-event-btn">+ Add Reminder / Event</button>
         <button class="btn ghost" id="calendar-view-grid-btn">Month view</button>
         <button class="btn ghost" id="calendar-view-agenda-btn">Agenda view</button>
         <button class="btn ghost" id="calendar-export-ics-btn">Export to Calendar (.ics)</button>
@@ -808,6 +811,9 @@ body.rptLock{overflow:hidden}
     <div class="panel" id="panel-player-profile">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <button class="link-btn" id="player-profile-back">← Back to Players</button>
+        <button class="btn ghost" id="player-profile-summary-btn">Parent / Player Summary</button>
+        <button class="btn ghost" id="player-profile-compare-btn">Compare Videos</button>
+        <button class="btn ghost" id="player-profile-invoice-btn">Create Invoice</button>
         <button class="btn ghost" id="player-profile-print-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M7 8.5V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v4.5"/><rect x="4.5" y="8.5" width="15" height="8" rx="1.5"/><path d="M7 15.5h10V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z"/></svg>Print full profile</button>
       </div>
       <div id="player-profile-content"></div>
@@ -838,6 +844,8 @@ body.rptLock{overflow:hidden}
       <div class="panelToolbar">
         <button class="btn primary" id="add-player-btn">+ Add Player</button>
         <button class="btn ghost" id="bulk-add-players-btn">+ Bulk add players</button>
+        <button class="btn ghost" id="players-bulk-assess-btn">Bulk assess</button>
+        <button class="btn ghost" id="players-heatmap-btn">Squad skills heatmap</button>
         <button class="btn ghost" id="select-squad-btn" style="display:none;">Select squad</button>
         <button class="btn ghost" id="print-roster-btn">Print roster</button>
       </div>
@@ -850,6 +858,7 @@ body.rptLock{overflow:hidden}
       <div id="stage-chips"></div>
       <div class="sectionHeading" id="players-count">Player database</div>
       <div id="players-no-team-note" class="empty-state" style="display:none;">You're not assigned to any team yet — ask an admin to add you to one before adding players.</div>
+      <div id="players-attention"></div>
       <div id="players-list"></div>
     </div>
 
@@ -859,12 +868,21 @@ body.rptLock{overflow:hidden}
       <div class="form-card" id="drills-add-form">
         <div class="form-row">
           <input type="text" id="drill-name" placeholder="Drill name">
-          <input type="text" id="drill-category" placeholder="Category (optional)">
+          <select id="drill-category"><option value="">Skill category</option></select>
         </div>
         <div class="form-row">
           <input type="text" id="drill-duration" placeholder="Duration (e.g. 15 min)">
           <input type="text" id="drill-equipment" placeholder="Equipment (optional)">
         </div>
+        <div class="form-row">
+          <select id="drill-level"><option value="">Level: Any</option><option>Foundation</option><option>Developing</option><option>Advanced</option></select>
+          <select id="drill-kit"><option value="">Equipment type: Not set</option><option value="kit">With equipment</option><option value="nokit">No equipment</option><option value="both">With or without equipment</option></select>
+        </div>
+        <div class="form-row">
+          <select id="drill-style"><option value="">Drill style: None</option><option value="constraint">Constraint-based</option><option value="consequence">Consequence-based</option><option value="both">Constraint and consequence</option><option value="competition">Competition-based</option></select>
+          <input type="text" id="drill-tags" placeholder="Works on (e.g. Footwork, Playing spin)">
+        </div>
+        <input type="text" id="drill-safety" placeholder="Safety note (optional)">
         <input type="text" id="drill-diagram" placeholder="Diagram / video URL (optional)">
         <label class="fd-section-label">Field Diagram <span class="muted" style="font-weight:400; font-size:12px;">(optional — build one by tapping the ground below)</span></label>
         <div id="fieldEditorBody"></div>
@@ -1497,7 +1515,7 @@ const SUPABASE_URL = 'https://tjcrpnwmaadfcvdbthaz.supabase.co';
 // instead of silently staying stale. version.json must be redeployed
 // alongside this file on every future update, with a matching bump to
 // APP_BUILD_VERSION below — these two must always move together.
-const APP_BUILD_VERSION = '2026-12-11-09:20';
+const APP_BUILD_VERSION = '2026-12-11-22:10';
 async function checkForUpdate() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' });
@@ -3195,6 +3213,68 @@ function renderCalendarDayDetail(dayEntries, dateStr) {
 }
 
 let calendarEntriesForExport = [];
+// ---- Calendar reminders / events (parity with individual app) ----
+let calEventEditing = null;
+function calEventFormHtml(ev) {
+  ev = ev || {};
+  return sheetHead(ev.id ? 'Edit Reminder / Event' : 'New Reminder / Event') + `
+    <div class="formgrid">
+      <label>Date<input type="date" id="sheet-calev-date" value="${esc(ev.date || new Date().toISOString().slice(0, 10))}"></label>
+      <label>Time (optional)<input type="time" id="sheet-calev-time" value="${esc((ev.time || '').slice(0, 5))}"></label>
+      <label>Type<select id="sheet-calev-type"><option ${ev.type === 'Event' ? '' : 'selected'}>Reminder</option><option ${ev.type === 'Event' ? 'selected' : ''}>Event</option></select></label>
+      <label class="full">Title<input id="sheet-calev-title" value="${esc(ev.title || '')}"></label>
+      <label class="full">Notes<textarea id="sheet-calev-notes">${esc(ev.notes || '')}</textarea></label>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:14px;"><button class="btn primary" id="sheet-calev-save" style="width:auto;">Save</button>${ev.id ? '<button class="btn danger" id="sheet-calev-del" style="width:auto;">Delete</button>' : ''}</div>`;
+}
+function openCalEventForm(ev) {
+  calEventEditing = ev && ev.id ? ev.id : null;
+  openSheet(calEventFormHtml(ev));
+  document.getElementById('sheet-calev-save').addEventListener('click', async () => {
+    const title = document.getElementById('sheet-calev-title').value.trim();
+    if (!title) { showToast('Add a title.', 'error'); return; }
+    const row = { org_id: currentOrgId, date: document.getElementById('sheet-calev-date').value, time: document.getElementById('sheet-calev-time').value || null, type: document.getElementById('sheet-calev-type').value, title, notes: document.getElementById('sheet-calev-notes').value.trim() || null };
+    if (!row.date) { showToast('Pick a date.', 'error'); return; }
+    const { error } = calEventEditing ? await supabase.from('calendar_events').update(row).eq('id', calEventEditing) : await supabase.from('calendar_events').insert(row);
+    if (error) { showToast(error.message, 'error'); return; }
+    closeSheet(); showToast('Saved.'); renderCalendar();
+  });
+  const del = document.getElementById('sheet-calev-del');
+  if (del) del.addEventListener('click', async () => {
+    if (!confirm('Delete this reminder/event?')) return;
+    const { error } = await supabase.from('calendar_events').delete().eq('id', calEventEditing);
+    if (error) { showToast(error.message, 'error'); return; }
+    closeSheet(); renderCalendar();
+  });
+}
+document.getElementById('calendar-add-event-btn').addEventListener('click', () => openCalEventForm({ date: calendarSelectedDate || undefined }));
+
+// ---- Squad skills heatmap (parity with individual app) ----
+let hmArea = 'Batting', hmTeam = '';
+function squadHeatmap() {
+  const areas = ['Batting', 'Bowling', 'Fielding', 'Wicketkeeping'];
+  cache.assessments.forEach(a => Object.keys(a.ratings || {}).forEach(k => { if (!areas.includes(k)) areas.push(k); }));
+  const players = cache.players.filter(p => !hmTeam || p.team_id === hmTeam).sort((a, b) => a.name.localeCompare(b.name));
+  const rows = players.map(p => ({ p, l: lastRatingForPlayerSkill(p.id, hmArea) })).filter(r => Object.values(r.l).some(v => Number(v) > 0));
+  const metrics = [...new Set(rows.flatMap(r => Object.keys(r.l)))];
+  const col = v => { const h = Math.max(0, Math.min(10, v)) / 10 * 120; return `hsl(${h},60%,42%)`; };
+  const body = !rows.length ? `<div class="empty-state">No assessments for ${esc(hmArea)} yet.</div>` :
+    `<div style="overflow:auto; max-height:60vh;"><table class="hmTable" style="border-collapse:collapse; font-size:12px;"><tr><th></th>${metrics.map(m => `<th><div style="writing-mode:vertical-rl; transform:rotate(180deg); height:78px; margin:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(m)}</div></th>`).join('')}<th>Avg</th></tr>` +
+    rows.map(r => { const vs = metrics.map(m => Number(r.l[m]) || 0); const nz = vs.filter(v => v > 0); const av = nz.length ? nz.reduce((a, b) => a + b, 0) / nz.length : 0;
+      return `<tr><td style="padding:4px 8px; white-space:nowrap;"><b>${esc(r.p.name)}</b></td>${vs.map(v => `<td style="text-align:center; min-width:30px; padding:4px; color:#fff; background:${v ? col(v) : 'rgba(128,128,128,.25)'}">${v ? (Number.isInteger(v) ? v : v.toFixed(1)) : ''}</td>`).join('')}<td style="text-align:center; padding:4px;"><b>${av.toFixed(1)}</b></td></tr>`; }).join('') + `</table></div><div class="muted" style="font-size:12px; margin-top:8px;">Latest rating per skill, /10 · red = low, green = high</div>`;
+  openSheet(sheetHead('Squad skills') + `<div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;"><select id="hm-area">${areas.map(a => `<option ${a === hmArea ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select><select id="hm-team"><option value="">All teams</option>${cache.teams.map(t => `<option value="${t.id}" ${t.id === hmTeam ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>${body}`);
+  document.getElementById('hm-area').addEventListener('change', e => { hmArea = e.target.value; squadHeatmap(); });
+  document.getElementById('hm-team').addEventListener('change', e => { hmTeam = e.target.value; squadHeatmap(); });
+}
+async function openSquadHeatmap() {
+  if (!cache.teams.length) await loadTeams();
+  if (!cache.players.length) await loadPlayers();
+  if (!cache.assessments.length && typeof loadAssessments === 'function') await loadAssessments();
+  squadHeatmap();
+}
+document.getElementById('players-bulk-assess-btn').addEventListener('click', async () => { if (!cache.players.length) await loadPlayers(); if (!cache.assessments.length && typeof loadAssessments === 'function') await loadAssessments(); openBulkAssessForm(); });
+document.getElementById('players-heatmap-btn').addEventListener('click', openSquadHeatmap);
+
 
 async function loadCalendarNext7Days() {
   const el = document.getElementById('calendar-next7');
@@ -3250,6 +3330,7 @@ async function renderCalendar() {
   const coachFilterVal = document.getElementById('calendar-coach-filter').value;
   const venueFilterVal = document.getElementById('calendar-venue-filter').value;
 
+  const evRes = await supabase.from('calendar_events').select('*').eq('org_id', currentOrgId).gte('date', from).lte('date', to);
   const [sessionsRes, matchesRes, tournamentsRes] = await Promise.all([
     supabase.from('sessions').select('date, title, session_type, team_id, venue, created_by').eq('org_id', currentOrgId).gte('date', from).lte('date', to),
     supabase.from('matches').select('date, opponent, team_id, venue').eq('org_id', currentOrgId).gte('date', from).lte('date', to),
@@ -3280,6 +3361,7 @@ async function renderCalendar() {
   let entries = [
     ...(sessionsRes.data || []).map(s => ({ date: s.date, type: 'Session', label: `${s.title || SESSION_TYPE_LABELS[s.session_type] || 'Session'} · ${nameById(cache.teams, s.team_id)}`, venue: s.venue, teamId: s.team_id, coachId: s.created_by, onOpen: () => { showOnlyPanel('panel-sessions'); loadSessions(); } })),
     ...(matchesRes.data || []).map(m => ({ date: m.date, type: 'Match', label: `vs ${m.opponent || '—'} · ${nameById(cache.teams, m.team_id)}`, venue: m.venue, teamId: m.team_id, coachId: null, onOpen: () => { showOnlyPanel('panel-matches'); loadMatches(); } })),
+    ...((evRes && evRes.data) || []).map(ev => ({ date: ev.date, type: ev.type === 'Event' ? 'Event' : 'Reminder', label: `${ev.time ? ev.time.slice(0, 5) + ' \u00b7 ' : ''}${ev.title}`, venue: null, teamId: null, coachId: null, onOpen: () => openCalEventForm(ev) })),
     ...fixtureEntries.map(f => ({ ...f, onOpen: () => { showOnlyPanel('panel-teams-seasons'); loadTeamsSeasons(); } })),
   ];
   if (teamFilterVal) entries = entries.filter(e => e.teamId === teamFilterVal);
@@ -3508,8 +3590,7 @@ async function openPlayerProfile(playerId) {
     <div class="stat-card"><div class="num">${activeGoalsCount}</div><div class="label">Development Goals</div></div>
     <div class="stat-card"><div class="num">${playerMatches.length}</div><div class="label">Recent Matches</div></div>
   </div>`;
-  const styleBits = [player.batting_style, player.bowling_style, player.is_wicketkeeper ? 'Wicketkeeper' : null].filter(Boolean);
-  if (styleBits.length) html += `<p><strong>Playing style:</strong> ${esc(styleBits.join(' · '))}</p>`;
+  { const sl = playingStyleLabel(player); if (sl) html += `<p><strong>Playing style:</strong> ${esc(sl)}</p>`; }
   if (player.focus) html += `<p><strong>Focus:</strong> ${esc(player.focus)}</p>`;
   if (player.strengths) html += `<p><strong>Strengths:</strong> ${esc(player.strengths)}</p>`;
   if (player.areas) html += `<p><strong>Areas to improve:</strong> ${esc(player.areas)}</p>`;
@@ -3631,6 +3712,88 @@ document.getElementById('player-profile-print-btn').addEventListener('click', as
 // ============================================================
 // TEAMS
 // ============================================================
+
+// ---- Parent / Player Summary (parity with individual app) ----
+async function parentPlayerSummary() {
+  const id = (() => { try { return localStorage.getItem('academy_current_player_id'); } catch (e) { return null; } })();
+  if (!id || !currentProfilePlayerName) { showToast('Open a player profile first.', 'error'); return; }
+  const { data: p } = await supabase.from('players').select('*').eq('id', id).single();
+  if (!p) { showToast('Could not load this player.', 'error'); return; }
+  const since = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+  const [aRes, gRes, sRes] = await Promise.all([
+    supabase.from('assessments').select('date, ratings').eq('player_id', id).order('date', { ascending: true }),
+    supabase.from('development_plans').select('goal, deadline, status').eq('org_id', currentOrgId).eq('player_id', id),
+    p.team_id ? supabase.from('sessions').select('attendance').eq('org_id', currentOrgId).eq('team_id', p.team_id).gte('date', since) : Promise.resolve({ data: [] }),
+  ]);
+  const avgOf = o => { const v = Object.values(o || {}).map(Number).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const trend = {};
+  (aRes.data || []).forEach(a => Object.entries(a.ratings || {}).forEach(([area, m]) => {
+    const sc = avgOf(m); if (sc == null) return;
+    if (!trend[area]) trend[area] = { first: sc, last: sc, n: 1 }; else { trend[area].last = sc; trend[area].n++; }
+  }));
+  const lines = Object.entries(trend).filter(([, t]) => t.n >= 2).map(([d, t]) => `${esc(d)} has ${t.last > t.first ? 'improved' : t.last < t.first ? 'needs continued focus' : 'stayed steady'}${t.last !== t.first ? ` (${t.first.toFixed(1)} → ${t.last.toFixed(1)} out of 10)` : ''}.`);
+  const sess = sRes.data || [];
+  const pres = sess.filter(s => wasPresentOrLate(s.attendance, id)).length;
+  const att = sess.length ? Math.round(pres / sess.length * 100) : null;
+  const goals = (gRes.data || []).filter(g => g.status === 'active');
+  const pdfBlock = (h, inner) => `<div class="sectionHeading">${h}</div><div style="border:1px solid #dfe5e2;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px">${inner}</div>`;
+  const html = `<div style="font-size:18px; font-weight:700;">${esc(p.name)} — Progress Summary</div><div style="color:#555; margin-bottom:10px;">${esc([p.role, nameById(cache.teams, p.team_id)].filter(x => x && x !== '—').join(' · '))}</div>` +
+    `${pdfBlock('Strengths', `<p>${esc(p.strengths || 'Building foundations across the board.')}</p>`)}` +
+    (p.areas ? pdfBlock('Areas to improve', `<p>${esc(p.areas)}</p>`) : '') +
+    (goals.length ? pdfBlock('Current goals', goals.map(g => `<p><b>${esc(g.goal)}</b>${g.deadline ? ' — target ' + esc(g.deadline) : ''}</p>`).join('')) : '') +
+    (lines.length ? pdfBlock('Recent progress', lines.map(l => `<p>${l}</p>`).join('')) : '') +
+    (att != null ? pdfBlock('Attendance (last 60 days)', `<p>${att}% (${pres} of ${sess.length} sessions)</p>`) : '') +
+    (p.focus ? pdfBlock('Current focus', `<p>${esc(p.focus)}</p>`) : '');
+  await printWithBranding(`Progress Summary — ${p.name}`, html);
+}
+document.getElementById('player-profile-summary-btn').addEventListener('click', parentPlayerSummary);
+// ---- Compare Videos (parity with individual app) ----
+async function compareVideosForProfile() {
+  const id = (() => { try { return localStorage.getItem('academy_current_player_id'); } catch (e) { return null; } })();
+  if (!id || !currentProfilePlayerName) { showToast('Open a player profile first.', 'error'); return; }
+  const { data } = await supabase.from('assessments').select('id, date, media_links').eq('player_id', id).order('date', { ascending: true });
+  const links = [];
+  (data || []).forEach(a => (a.media_links || []).forEach((l, i) => { if (l) links.push({ date: a.date, link: l, key: a.id + '_' + i }); }));
+  if (links.length < 2) { openSheet(sheetHead('Compare Videos') + `<div class="muted">${esc(currentProfilePlayerName)} needs at least 2 video/photo links across their assessments to compare \u2014 currently has ${links.length}.</div>`); return; }
+  const opts = links.map(l => `<option value="${esc(l.key)}">${esc(l.date)} \u2014 ${esc(l.link)}</option>`).join('');
+  openSheet(sheetHead('Compare Videos \u2014 ' + currentProfilePlayerName) + `<label>Earlier (Before)<select id="cmpBefore">${opts}</select></label><label style="margin-top:10px;">More Recent (After)<select id="cmpAfter">${opts}</select></label><button type="button" class="btn primary" style="margin-top:14px; width:auto;" id="cmpGo">Compare</button><div id="cmpResult" style="margin-top:14px;"></div>`);
+  document.getElementById('cmpAfter').value = links[links.length - 1].key;
+  document.getElementById('cmpGo').onclick = () => {
+    const b = links.find(l => l.key === document.getElementById('cmpBefore').value), a = links.find(l => l.key === document.getElementById('cmpAfter').value);
+    if (!a || !b) return;
+    const card = (t, x) => `<div class="card"><b>${t} \u2014 ${esc(x.date)}</b><div style="margin-top:8px;"><a href="${esc(x.link)}" target="_blank" rel="noopener" class="btn secondary" style="display:block; text-align:center;">Open Video</a></div></div>`;
+    document.getElementById('cmpResult').innerHTML = `<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">${card('Before', b)}${card('After', a)}</div>`;
+  };
+}
+document.getElementById('player-profile-compare-btn').addEventListener('click', compareVideosForProfile);
+
+// ---- Create Invoice from a player profile (parity with individual app) ----
+async function invoiceFromProfile() {
+  const id = (() => { try { return localStorage.getItem('academy_current_player_id'); } catch (e) { return null; } })();
+  if (!id || !currentProfilePlayerName) { showToast('Open a player profile first.', 'error'); return; }
+  const { data: p } = await supabase.from('players').select('id, name, session_rate').eq('id', id).single();
+  const rate = p && p.session_rate ? Number(p.session_rate) : 0;
+  const due = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+  openSheet(sheetHead('Create Invoice \u2014 ' + currentProfilePlayerName) + `<div class="formgrid">
+    <label class="full">Description<input id="inv-desc" value="Coaching sessions"></label>
+    <label>Sessions<input type="number" id="inv-qty" min="1" value="1"></label>
+    <label>Rate per session<input type="number" step="0.01" id="inv-rate" value="${rate || ''}"></label>
+    <label>Due date<input type="date" id="inv-due" value="${due}"></label>
+    <label>Period (optional)<input id="inv-period" placeholder="e.g. December 2026"></label></div>
+    <div id="inv-total" class="muted" style="margin-top:8px;"></div>
+    <button type="button" class="btn primary" style="margin-top:12px; width:auto;" id="inv-save">Create invoice</button>`);
+  const calc = () => { const t = (Number(document.getElementById('inv-qty').value) || 0) * (Number(document.getElementById('inv-rate').value) || 0); document.getElementById('inv-total').textContent = 'Total: ' + t.toFixed(2); return t; };
+  ['inv-qty', 'inv-rate'].forEach(x => document.getElementById(x).addEventListener('input', calc)); calc();
+  document.getElementById('inv-save').onclick = async () => {
+    const total = calc(); if (!(total > 0)) { showToast('Enter a rate and number of sessions.', 'error'); return; }
+    const qty = Number(document.getElementById('inv-qty').value) || 1;
+    const { error } = await supabase.from('fee_invoices').insert({ org_id: currentOrgId, player_id: id, description: `${document.getElementById('inv-desc').value.trim() || 'Coaching sessions'}${qty > 1 ? ' \u00d7 ' + qty : ''}`, amount_cents: Math.round(total * 100), due_date: document.getElementById('inv-due').value || null, period_label: document.getElementById('inv-period').value.trim() || null, created_by: session.user.id });
+    if (error) { showToast(error.message, 'error'); return; }
+    closeSheet(); showToast('Invoice created. See Fees.');
+  };
+}
+document.getElementById('player-profile-invoice-btn').addEventListener('click', invoiceFromProfile);
+
 // ============================================================
 // TEAMS & SEASONS (merged panel — matches the individual app's
 // combined "organisation" page). loadTeams/loadTournamentsPanel/
@@ -3702,8 +3865,43 @@ async function loadTeams() {
       delBtn.onclick = async () => { if (!confirmDelete(c.team.name)) return; await supabase.from('teams').delete().eq('id', c.team.id); loadTeams(); };
       toolbar.append(editBtn, delBtn);
     }
+    { const sq = document.createElement('button'); sq.type = 'button'; sq.className = 'btn ghost'; sq.textContent = 'Print squad list'; sq.onclick = () => printSquadList(c, coachLabel); card.querySelector('.itemToolbar').append(sq); }
     gridEl.appendChild(card);
   }
+}
+
+// ---- Players needing assessment (parity with individual app) ----
+async function assessPlayerNow(pid) {
+  await openAssessmentForm(null);
+  const sel = document.getElementById('sheet-assessment-player');
+  if (sel) { sel.value = pid; sel.dispatchEvent(new Event('change')); }
+}
+async function renderPlayersAttention() {
+  const host = document.getElementById('players-attention'); if (!host) return;
+  if (roleAtLeast && !roleAtLeast('assistant_coach')) { host.innerHTML = ''; return; }
+  const { data: players } = await supabase.from('players').select('id, name, role, team_id, status').eq('org_id', currentOrgId);
+  const { data: asm } = await supabase.from('assessments').select('player_id, date').eq('org_id', currentOrgId);
+  const last = {};
+  (asm || []).forEach(a => { if (a.date && (!last[a.player_id] || a.date > last[a.player_id])) last[a.player_id] = a.date; });
+  const act = (players || []).filter(p => !p.status || p.status === 'active');
+  const todayMs = Date.now();
+  const awaiting = act.filter(p => !last[p.id]);
+  const due = act.filter(p => last[p.id] && Math.floor((todayMs - new Date(last[p.id] + 'T00:00:00Z')) / 86400000) >= 30);
+  if (!awaiting.length && !due.length) { host.innerHTML = ''; return; }
+  const rows = (arr, note) => arr.map(p => `<div class="list-item" style="cursor:pointer;" data-pid="${p.id}"><span><b>${esc(p.name)}</b> <span class="muted">${esc([p.role, nameById(cache.teams, p.team_id)].filter(x => x && x !== '—').join(' · '))}</span></span><span class="role-tag">${esc(note(p))}</span></div>`).join('');
+  host.innerHTML = `<div class="filterCard" style="margin-bottom:12px;">` +
+    (awaiting.length ? `<div class="sectionHeading" style="margin-top:0;">Players awaiting assessment (${awaiting.length})</div>${rows(awaiting, () => 'Assess →')}` : '') +
+    (due.length ? `<div class="sectionHeading" ${awaiting.length ? '' : 'style="margin-top:0;"'}>Players due for reassessment (${due.length})</div>${rows(due, p => `${Math.floor((todayMs - new Date(last[p.id] + 'T00:00:00Z')) / 86400000)} days ago →`)}` : '') + `</div>`;
+  host.querySelectorAll('[data-pid]').forEach(r => r.onclick = () => assessPlayerNow(r.dataset.pid));
+}
+{ const _lp = loadPlayers; loadPlayers = async function () { const r = await _lp.apply(this, arguments); try { await renderPlayersAttention(); } catch (e) { /* non-critical */ } return r; }; }
+
+// ---- Print squad list (parity with individual app) ----
+async function printSquadList(c, coachLabel) {
+  const { data } = await supabase.from('players').select('name, role, batting_hand, bowling_arm, bowling_type, spin_type, batting_style, bowling_style, status').eq('team_id', c.team.id).order('name');
+  const list = (data || []).filter(p => !p.status || p.status === 'active');
+  const rows = list.map((p, i) => `<tr><td style="padding:5px 8px;border-bottom:1px solid #e6ebe8;width:28px">${i + 1}</td><td style="padding:5px 8px;border-bottom:1px solid #e6ebe8"><b>${esc(p.name)}</b></td><td style="padding:5px 8px;border-bottom:1px solid #e6ebe8">${esc(p.role || '')}</td><td style="padding:5px 8px;border-bottom:1px solid #e6ebe8">${esc(playingStyleLabel(p))}</td></tr>`).join('');
+  printWithBranding(`Squad list — ${c.team.name}`, `<div style="font-size:16px;font-weight:700;">${esc(c.team.name)} — Squad list</div><div style="color:#555;margin-bottom:8px;">${esc([c.team.category, `${list.length} players`, coachLabel ? 'Coach: ' + coachLabel : ''].filter(Boolean).join(' · '))}</div>${rows ? `<table style="width:100%;border-collapse:collapse;font-size:13px"><tbody>${rows}</tbody></table>` : '<div class="muted">No players in this squad yet.</div>'}`);
 }
 function teamFormHtml(t) {
   const teamPlayers = cache.players.filter(p => p.team_id === t?.id);
@@ -4115,6 +4313,29 @@ function playerItemCard(p) {
   card.querySelector('[data-act="delete"]').onclick = async () => { if (!confirmDelete(p.name)) return; await supabase.from('players').delete().eq('id', p.id); loadPlayers(); };
   return card;
 }
+const PLAYER_ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicketkeeper', 'Wicketkeeper-Batter'];
+const BATTING_HANDS = ['RHB', 'LHB'], BOWLING_ARMS = ['Right-arm', 'Left-arm'], BOWLING_TYPES = ['Pace', 'Spin'], SPIN_TYPES = ['Off-spin', 'Leg-spin'];
+function spinLabel(arm, sp) { return arm === 'Left-arm' ? (sp === 'Leg-spin' ? 'Wrist spin (chinaman)' : 'Orthodox') : (sp || 'Spin'); }
+function roleNeedsBatting(role) { return role !== 'Bowler'; }
+function roleNeedsBowling(role) { return role === 'Bowler' || role === 'All-rounder'; }
+function playingStyleLabel(p) {
+  const parts = [];
+  if (roleNeedsBatting(p.role || 'Batter') && (p.batting_hand || p.batting_style)) parts.push(p.batting_hand || p.batting_style);
+  if (roleNeedsBowling(p.role || '') && p.bowling_arm && p.bowling_type) parts.push(p.bowling_type === 'Spin' && p.spin_type ? `${p.bowling_arm} ${spinLabel(p.bowling_arm, p.spin_type).toLowerCase()}` : `${p.bowling_arm} ${p.bowling_type}`);
+  else if (p.bowling_style && roleNeedsBowling(p.role || '')) parts.push(p.bowling_style);
+  if (/wicketkeeper/i.test(p.role || '') || p.is_wicketkeeper) parts.push('Wicketkeeper');
+  return parts.join(' · ');
+}
+function playerStyleSync() {
+  const role = (document.getElementById('sheet-player-role') || {}).value || 'Batter';
+  const show = (id, on) => { const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
+  show('pl-bat-hand', roleNeedsBatting(role)); show('pl-bowl-arm', roleNeedsBowling(role)); show('pl-bowl-type', roleNeedsBowling(role));
+  const bt = (document.getElementById('sheet-player-bowling-type') || {}).value;
+  show('pl-spin-type', roleNeedsBowling(role) && bt === 'Spin');
+  const arm = (document.getElementById('sheet-player-bowling-arm') || {}).value;
+  document.querySelectorAll('#sheet-player-spin-type option').forEach(o => { o.textContent = spinLabel(arm, o.value); });
+}
+document.addEventListener('change', e => { if (e.target && /^sheet-player-(role|bowling-arm|bowling-type)$/.test(e.target.id)) playerStyleSync(); });
 function playerFormHtml(p) {
   return sheetHead(p ? 'Edit Player' : 'New Player') + `
     <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
@@ -4128,7 +4349,11 @@ function playerFormHtml(p) {
     <div class="formgrid">
       <label class="full">Name<input id="sheet-player-name" value="${esc(p?.name || '')}" placeholder="Player name"></label>
       <label>Team<select id="sheet-player-team">${cache.teams.map(t => `<option value="${t.id}" ${p?.team_id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
-      <label>Role<input id="sheet-player-role" value="${esc(p?.role || '')}" placeholder="e.g. Batter, WK"></label>
+      <label>Role<select id="sheet-player-role">${PLAYER_ROLES.concat(p?.role && !PLAYER_ROLES.includes(p.role) ? [p.role] : []).map(r => `<option ${(p?.role || 'Batter') === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
+      <label id="pl-bat-hand">Batting hand<select id="sheet-player-batting-hand">${BATTING_HANDS.map(h => `<option ${(p?.batting_hand || p?.batting_style) === h ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
+      <label id="pl-bowl-arm" style="display:none">Bowling arm<select id="sheet-player-bowling-arm">${BOWLING_ARMS.map(a => `<option ${p?.bowling_arm === a ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+      <label id="pl-bowl-type" style="display:none">Bowling type<select id="sheet-player-bowling-type">${BOWLING_TYPES.map(t => `<option ${p?.bowling_type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label id="pl-spin-type" style="display:none">Spin type<select id="sheet-player-spin-type">${SPIN_TYPES.map(t => `<option value="${t}" ${p?.spin_type === t ? 'selected' : ''}>${spinLabel(p?.bowling_arm, t)}</option>`).join('')}</select></label>
       <label>Age<input type="number" id="sheet-player-age" value="${p?.age ?? ''}"></label>
       <label>Date of birth<input type="date" id="sheet-player-dob" value="${esc(p?.date_of_birth || '')}"></label>
       <label>Joining date<input type="date" id="sheet-player-joining" value="${esc(p?.joining_date || '')}"></label>
@@ -4140,15 +4365,14 @@ function playerFormHtml(p) {
     <button type="button" class="advanced-toggle" data-toggle="sheet-players-advanced">+ Playing style, contact &amp; more</button>
     <div class="advanced-fields" id="sheet-players-advanced">
       <div class="formgrid">
-        <label>Batting style<input id="sheet-player-batting-style" value="${esc(p?.batting_style || '')}" placeholder="e.g. RHB"></label>
-        <label>Bowling style<input id="sheet-player-bowling-style" value="${esc(p?.bowling_style || '')}" placeholder="e.g. RA fast"></label>
-        <label style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="sheet-player-wicketkeeper" ${p?.is_wicketkeeper ? 'checked' : ''} style="width:auto;"> Wicketkeeper</label>
+        <label>Goal target date <span class="muted" style="font-weight:400">(optional)</span><input type="date" id="sheet-player-goal-date" value="${esc(p?.goal_target_date || '')}"></label>
         <label>Age/skill group<input id="sheet-player-group" value="${esc(p?.group || '')}" placeholder="e.g. U14"></label>
         <label class="full">Strengths<textarea id="sheet-player-strengths">${esc(p?.strengths || '')}</textarea></label>
         <label class="full">Areas to improve<textarea id="sheet-player-areas">${esc(p?.areas || '')}</textarea></label>
         <label>Contact phone<input id="sheet-player-contact-phone" value="${esc(p?.contact_phone || '')}"></label>
         <label>Contact email<input id="sheet-player-contact-email" value="${esc(p?.contact_email || '')}"></label>
         <label>Guardian name<input id="sheet-player-guardian-name" value="${esc(p?.guardian_name || '')}"></label>
+        <label>Session rate ₹ <span class="muted" style="font-weight:400; font-size:12px;">(per session, used for invoices)</span><input type="number" step="0.01" id="sheet-player-session-rate" value="${p?.session_rate ?? ''}"></label>
         <label>Guardian contact<input id="sheet-player-guardian-contact" value="${esc(p?.guardian_contact || '')}"></label>
       </div>
     </div>
@@ -4191,6 +4415,7 @@ async function loadPlayerLinkingSection(p) {
 function openPlayerForm(p) {
   editing.players = p ? p.id : null;
   openSheet(playerFormHtml(p));
+  playerStyleSync();
   loadPlayerLinkingSection(p);
   document.getElementById('sheet-player-photo-file').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -4221,9 +4446,13 @@ function openPlayerForm(p) {
       notes: document.getElementById('sheet-player-notes').value.trim() || null,
       available: document.getElementById('sheet-player-available').checked,
       photo_url: document.getElementById('sheet-player-photo-url').value || null,
-      batting_style: document.getElementById('sheet-player-batting-style').value.trim() || null,
-      bowling_style: document.getElementById('sheet-player-bowling-style').value.trim() || null,
-      is_wicketkeeper: document.getElementById('sheet-player-wicketkeeper').checked,
+      ...(() => {
+        const role = document.getElementById('sheet-player-role').value, g = id => document.getElementById(id).value;
+        const bat = roleNeedsBatting(role) ? g('sheet-player-batting-hand') : null;
+        const bowl = roleNeedsBowling(role);
+        const arm = bowl ? g('sheet-player-bowling-arm') : null, bt = bowl ? g('sheet-player-bowling-type') : null, sp = bowl && bt === 'Spin' ? g('sheet-player-spin-type') : null;
+        return { batting_hand: bat, bowling_arm: arm, bowling_type: bt, spin_type: sp, batting_style: bat, bowling_style: bowl ? (bt === 'Spin' && sp ? `${arm} ${spinLabel(arm, sp).toLowerCase()}` : `${arm} ${bt}`) : null, is_wicketkeeper: /wicketkeeper/i.test(role), goal_target_date: g('sheet-player-goal-date') || null };
+      })(),
       group: document.getElementById('sheet-player-group').value.trim() || null,
       strengths: document.getElementById('sheet-player-strengths').value.trim() || null,
       areas: document.getElementById('sheet-player-areas').value.trim() || null,
@@ -4231,6 +4460,7 @@ function openPlayerForm(p) {
       contact_email: document.getElementById('sheet-player-contact-email').value.trim() || null,
       guardian_name: document.getElementById('sheet-player-guardian-name').value.trim() || null,
       guardian_contact: document.getElementById('sheet-player-guardian-contact').value.trim() || null,
+      session_rate: document.getElementById('sheet-player-session-rate').value === '' ? null : Number(document.getElementById('sheet-player-session-rate').value),
     };
     const linkedUserSel = document.getElementById('sheet-player-linked-user');
     if (linkedUserSel) row.linked_user_id = linkedUserSel.value || null;
@@ -5503,7 +5733,7 @@ function printOneDrill(d) { printWithBranding(d.name, drillBlockHtml(d)); }
 function drillItemCard(d) {
   const card = document.createElement('div'); card.className = 'mRow dRow';
   const can = roleAtLeast('head_coach');
-  const meta = [d.category, d.players, d.duration, d.equipment].filter(Boolean).join(' \u00b7 ');
+  const meta = [d.category, d.level, d.players, d.duration, d.equipment].filter(Boolean).join(' \u00b7 ');
   const mins = drillMins(d);
   card.innerHTML = `
     <div class="mHead">
@@ -5516,6 +5746,8 @@ function drillItemCard(d) {
     </div>
     <div class="mDet itemMain">
       ${(d.field_steps && d.field_steps.length) ? fieldStepsPreviewHtml(d.field_steps, 130) : ''}
+      ${d.tags ? `<div class="muted" style="margin-top:6px;"><b>Works on:</b> ${esc(d.tags)}</div>` : ''}
+      ${d.safety ? `<div style="margin-top:6px;"><b>Safety:</b> ${esc(d.safety)}</div>` : ''}
       ${d.points ? `<div style="margin-top:6px;"><b>Coaching points:</b> ${esc(d.points)}</div>` : ''}
       ${d.progressions ? `<div class="muted" style="margin-top:6px;"><b>Progression:</b> ${esc(d.progressions)}</div>` : ''}
       ${d.regressions ? `<div class="muted" style="margin-top:6px;"><b>Regression:</b> ${esc(d.regressions)}</div>` : ''}
@@ -5552,6 +5784,17 @@ function printDrillLibrary() {
   printWithBranding('Drill Library', `<div style="font-size:16px; font-weight:700;">Drill Library</div><div style="font-size:13px; color:#555; margin-bottom:8px;">${cache.drills.length} drills · ${new Date().toISOString().slice(0, 10)}</div>${blocks}`);
 }
 document.getElementById('print-drill-library-btn').addEventListener('click', printDrillLibrary);
+const DRILL_CATS = ['Batting', 'Bowling', 'Fielding', 'Wicketkeeping', 'Fitness', 'Warm-up', 'Game-based', 'Mental'];
+function drillCatSync(extra) {
+  const sel = document.getElementById('drill-category'); if (!sel) return;
+  const cur = extra !== undefined ? extra : sel.value;
+  const cats = DRILL_CATS.slice();
+  (cache.drills || []).forEach(x => { if (x.category && !cats.includes(x.category)) cats.push(x.category); });
+  if (cur && !cats.includes(cur)) cats.push(cur);
+  sel.innerHTML = '<option value="">Skill category</option>' + cats.map(c => `<option>${esc(c)}</option>`).join('');
+  sel.value = cur || '';
+}
+drillCatSync();
 function editDrill(d) {
   editing.drills = d.id;
   document.getElementById('drill-name').value = d.name;
@@ -5560,6 +5803,8 @@ function editDrill(d) {
   document.getElementById('drill-equipment').value = d.equipment || '';
   document.getElementById('drill-diagram').value = d.diagram_url || '';
   document.getElementById('drill-points').value = d.points || '';
+  drillCatSync(d.category);
+  ['level','kit','style','tags','safety'].forEach(k => { document.getElementById('drill-' + k).value = d[k] || ''; });
   document.getElementById('drill-progressions').value = d.progressions || '';
   document.getElementById('drill-regressions').value = d.regressions || '';
   document.getElementById('save-drill-btn').textContent = 'Save changes';
@@ -5599,7 +5844,7 @@ async function duplicateDrill(d) {
 }
 document.getElementById('cancel-drill-btn').addEventListener('click', () => {
   editing.drills = null;
-  ['drill-name','drill-category','drill-duration','drill-equipment','drill-diagram','drill-points','drill-progressions','drill-regressions'].forEach(id => document.getElementById(id).value = '');
+  ['drill-name','drill-category','drill-duration','drill-equipment','drill-diagram','drill-points','drill-progressions','drill-regressions','drill-level','drill-kit','drill-style','drill-tags','drill-safety'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('save-drill-btn').textContent = 'Add drill';
   document.getElementById('cancel-drill-btn').style.display = 'none';
   try { localStorage.removeItem(drillDraftAutosaveKey()); } catch (e) { /* ignore */ }
@@ -5612,6 +5857,8 @@ document.getElementById('save-drill-btn').addEventListener('click', async () => 
   const row = {
     org_id: currentOrgId, name,
     category: document.getElementById('drill-category').value.trim() || null,
+    level: document.getElementById('drill-level').value || null, kit: document.getElementById('drill-kit').value || null, style: document.getElementById('drill-style').value || null,
+    tags: document.getElementById('drill-tags').value.trim() || null, safety: document.getElementById('drill-safety').value.trim() || null,
     duration: document.getElementById('drill-duration').value.trim() || null,
     equipment: document.getElementById('drill-equipment').value.trim() || null,
     diagram_url: document.getElementById('drill-diagram').value.trim() || null,
@@ -5631,6 +5878,24 @@ document.getElementById('save-drill-btn').addEventListener('click', async () => 
 // ============================================================
 // SESSIONS
 // ============================================================
+
+// ---- Same session on more days (parity with individual app) ----
+let sessionExtraDates = [];
+function sessionRefreshExtra() {
+  const el = document.getElementById('sessionExtraList'); if (!el) return;
+  const base = (document.getElementById('sheet-session-date') || {}).value;
+  const list = sessionExtraDates.filter(d => d !== base).sort();
+  el.innerHTML = list.length ? list.map(d => `<span class="tagPill" style="margin-right:6px;">${esc(d)} <a href="#" onclick="sessionRemoveExtra('${d}'); return false;" style="margin-left:4px;">×</a></span>`).join('') : '';
+}
+function sessionAddExtra(d) { if (!d) return; if (!sessionExtraDates.includes(d)) sessionExtraDates.push(d); sessionRefreshExtra(); }
+function sessionAddExtraInput() { const i = document.getElementById('sessionExtraInput'); sessionAddExtra(i.value); i.value = ''; }
+function sessionRemoveExtra(d) { sessionExtraDates = sessionExtraDates.filter(x => x !== d); sessionRefreshExtra(); }
+function sessionNextDays(n) {
+  const base = document.getElementById('sheet-session-date');
+  if (!base || !base.value) { showToast('Pick the date first.', 'error'); return; }
+  for (let i = 1; i <= n; i++) { const d = new Date(base.value + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); sessionAddExtra(d.toISOString().slice(0, 10)); }
+}
+window.sessionNextDays = sessionNextDays; window.sessionAddExtraInput = sessionAddExtraInput; window.sessionRemoveExtra = sessionRemoveExtra;
 const SESSION_TYPE_LABELS = { team: 'Team', player: '1-on-1', custom: 'Group' };
 const SESSION_FOCUS_OPTIONS = ['Batting', 'Bowling', 'Fielding', 'Wicketkeeping', 'Team', 'Fitness'];
 const OBJECTIVE_CATEGORIES = ['Technical', 'Tactical', 'Physical', 'Mental', 'Teamwork & Communication', 'Match Preparation', 'Specific Skill Development'];
@@ -6060,6 +6325,9 @@ function sessionFormHtml(s) {
       <label>Session type<select id="sheet-session-type"><option value="team" ${(!s || s.session_type === 'team') ? 'selected' : ''}>Team / Squad session</option><option value="player" ${s?.session_type === 'player' ? 'selected' : ''}>Individual Player (1-on-1)</option><option value="custom" ${s?.session_type === 'custom' ? 'selected' : ''}>Custom Group</option></select></label>
       <label>Team<select id="sheet-session-team">${cache.teams.map(t => `<option value="${t.id}" ${s?.team_id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
       <label>Duration (minutes)<input type="number" id="sheet-session-duration" value="${s?.duration ?? 90}"></label>
+      <label>Intensity<select id="sheet-session-intensity"><option value="">\u2014</option>${['Low', 'Medium', 'High'].map(o => `<option ${s?.intensity === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      <label>Led by<select id="sheet-session-ledby" onchange="document.getElementById('sheet-session-ledby-name-wrap').style.display = this.value ? '' : 'none'"><option value="">Me</option>${['Assistant coach', 'S&C trainer', 'Physio', 'External / guest'].map(o => `<option ${s?.led_by === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      <label class="full" id="sheet-session-ledby-name-wrap" style="${s?.led_by ? '' : 'display:none'}">Name of person leading <span class="muted" style="font-weight:400; font-size:12px;">(optional)</span><input id="sheet-session-ledby-name" value="${esc(s?.led_by_name || '')}"></label>
       <div class="full" id="sheet-session-suggest"></div>
       <input type="hidden" id="sheet-session-focus" data-fp="1" value="${esc(s?.focus || '')}">
       <label class="full">Venue <span class="muted" style="font-weight:400; font-size:12px;">(free text — for an opponent's ground, etc.)</span><input id="sheet-session-venue" value="${esc(s?.venue || '')}"></label>
@@ -6094,6 +6362,7 @@ function sessionFormHtml(s) {
     <div id="sheet-session-attachment-current" style="margin-top:4px;">${s?.attachment_url ? `<span class="tagPill">📎 <a href="${esc(s.attachment_url)}" target="_blank" rel="noopener" style="color:var(--green);">${esc(s.attachment_name || 'Current attachment')}</a> <a data-remove-attachment style="cursor:pointer;">×</a></span>` : ''}</div>
     <input type="hidden" id="sheet-session-attachment-url" value="${esc(s?.attachment_url || '')}">
     <input type="hidden" id="sheet-session-attachment-name" value="${esc(s?.attachment_name || '')}">
+    ${s?.id ? '' : `<div class="full" style="margin-top:12px;"><span class="muted" style="font-weight:600;">Same session on more days <span style="font-weight:400">(e.g. a 3-day match)</span></span><div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"><button type="button" class="btn secondary" style="width:auto; padding:5px 10px;" onclick="sessionNextDays(1)">+ Next day</button><button type="button" class="btn secondary" style="width:auto; padding:5px 10px;" onclick="sessionNextDays(2)">+ Next 2 days</button><input type="date" id="sessionExtraInput" style="flex:1; min-width:140px;"><button type="button" class="btn secondary" style="width:auto; padding:5px 10px;" onclick="sessionAddExtraInput()">Add date</button></div><div id="sessionExtraList" style="margin-top:8px;"></div></div>`}
     ${s?.id ? '' : `<div class="full" style="margin-top:12px;"><label style="display:flex; gap:8px; align-items:center; margin:0;"><input type="checkbox" id="sheet-session-repeat" style="width:auto;"> Repeat this session weekly</label><div id="sheet-session-repeat-wrap" style="display:none; margin-top:6px;"><label>Total number of weeks (2–26)<input type="number" id="sheet-session-repeat-weeks" min="2" max="26" value="4"></label><p class="muted" style="font-size:12.5px; margin:4px 0 0;">Creates one session per week on the same weekday, starting with the date above. Attendance starts blank for each.</p></div></div>`}
     <div style="display:flex; gap:8px; margin-top:14px;">
       <button class="btn primary" id="sheet-save-session-btn" style="width:auto;">${s?.id ? 'Save changes' : 'Save Session'}</button>
@@ -6101,6 +6370,7 @@ function sessionFormHtml(s) {
     </div>`;
 }
 async function openSessionForm(s) {
+  sessionExtraDates = [];
   if (!cache.teams.length) { showToast('Add a team before creating a session.', 'error'); return; }
   editing.sessions = s?.id || null;
   netPlanState = JSON.parse(JSON.stringify(s?.net_plan || []));
@@ -6238,6 +6508,9 @@ async function openSessionForm(s) {
       attendance,
       time: document.getElementById('sheet-session-time').value.trim() || null,
       duration: document.getElementById('sheet-session-duration').value || null,
+      intensity: document.getElementById('sheet-session-intensity').value || null,
+      led_by: document.getElementById('sheet-session-ledby').value || null,
+      led_by_name: document.getElementById('sheet-session-ledby').value ? (document.getElementById('sheet-session-ledby-name').value.trim() || null) : null,
       venue: document.getElementById('sheet-session-venue').value.trim() || null,
       facility_id: document.getElementById('sheet-session-facility').value || null,
       focus: document.getElementById('sheet-session-focus').value.trim() || null,
@@ -6266,6 +6539,7 @@ async function openSessionForm(s) {
         rowsToInsert.push({ ...row, date: d.toISOString().slice(0, 10), attendance: i === 0 ? attendance : {} });
       }
     }
+    if (!editing.sessions) { const have = new Set(rowsToInsert.map(r => r.date)); sessionExtraDates.forEach(d => { if (!have.has(d)) { have.add(d); rowsToInsert.push({ ...row, date: d, attendance: {} }); } }); }
     const { error } = editing.sessions
       ? await supabase.from('sessions').update(row).eq('id', editing.sessions)
       : await supabase.from('sessions').insert(rowsToInsert);
@@ -6816,7 +7090,7 @@ function renderMatchesList() {
     let nc = document.getElementById('matches-noscore');
     if (!nc) { nc = document.createElement('div'); nc.id = 'matches-noscore'; document.getElementById('matches-list').parentNode.insertBefore(nc, document.getElementById('matches-list')); }
     nc.innerHTML = miss.length ? `<div class="card" style="margin:12px 0;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>${miss.length} match${miss.length !== 1 ? 'es' : ''} without team scores. Reports need them for runs and wickets for and against.</span><button type="button" class="btn ghost" id="fill-scores-btn" style="width:auto">Fill scores</button></div>` : '';
-    const fb = document.getElementById('fill-scores-btn'); if (fb) fb.onclick = () => openMatchForm(miss[0]); }
+    const fb = document.getElementById('fill-scores-btn'); if (fb) fb.onclick = () => openBulkScoresSheet(miss); }
   document.getElementById('matches-count').textContent = `Match History (${list.length})`;
   const listEl = document.getElementById('matches-list');
   if (!list.length) { listEl.innerHTML = '<div class="empty-state">No matches match.</div>'; return; }
@@ -6973,6 +7247,7 @@ function matchScoreText(m) {
   const f = (r, w, o) => `${r ?? 0}/${w ?? 0}${o ? ' (' + o + ')' : ''}`;
   return `${team} ${f(m.our_runs, m.our_wkts, m.our_overs)} · ${opp} ${f(m.opp_runs, m.opp_wkts, m.opp_overs)}`;
 }
+
 function matchHasScore(m) { return !!matchScoreText(m) || !!m.scorer_data; }
 
 // ---- score section in the match form ----
@@ -7255,9 +7530,20 @@ function openMatchGrid() {
   captureMatchForm();
   openSheet(sheetHead('One-screen entry') + `<p class="muted" style="margin-top:0">Fill in what you have for each player. Empty rows are ignored.</p>
     ${multi ? `<label>Innings<select id="mg-inn">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === mdActive ? 'selected' : ''}>${INN_ORD[n - 1]}</option>`).join('')}</select></label>` : ''}
-    <div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr><th style="text-align:left">Player</th><th>Runs</th><th>Balls</th><th>Out?</th><th>Ov</th><th>R</th><th>W</th><th>Ct</th></tr>
+    <button type="button" class="btn ghost" id="mg-order-btn" style="width:100%; margin-bottom:8px;">↕ Tap players in batting order</button>
+    <div id="mg-order-box" style="display:none;"></div>
+    <div style="overflow:auto"><table id="mg-table" style="width:100%;border-collapse:collapse;font-size:12.5px"><tr><th style="text-align:left">Player</th><th>Runs</th><th>Balls</th><th>Out?</th><th>Ov</th><th>R</th><th>W</th><th>Ct</th></tr>
     ${players.map(p => `<tr data-mg="${p.id}"><td style="padding:3px 4px;white-space:nowrap">${esc(p.name)}</td><td><input type="number" class="mg-runs" style="width:54px"></td><td><input type="number" class="mg-balls" style="width:54px"></td><td><select class="mg-out" style="width:78px"><option value="">—</option><option>Not out</option><option>Bowled</option><option>Caught</option><option>LBW</option><option>Run out</option><option>Stumped</option><option>Did not bat</option></select></td><td><input class="mg-ov" style="width:46px"></td><td><input type="number" class="mg-rc" style="width:46px"></td><td><input type="number" class="mg-wk" style="width:40px"></td><td><input type="number" class="mg-ct" style="width:40px"></td></tr>`).join('')}</table></div>
     <button class="btn primary" id="mg-apply" style="margin-top:10px;width:auto">Add to match</button>`);
+  document.getElementById('mg-order-btn').onclick = () => {
+    const tbl = document.querySelector('#mg-table'), box = document.getElementById('mg-order-box'), seq = [];
+    const rowsAll = () => Array.from(document.querySelectorAll('[data-mg]'));
+    const draw = () => { box.innerHTML = `<div class="muted" style="font-size:13px; margin-bottom:8px;">Tap players in order. Tap again to undo. Anyone not tapped goes below, in their current order.</div><div style="display:grid; gap:8px;">${rowsAll().map(tr => { const k = seq.indexOf(tr.dataset.mg); return `<button type="button" data-o="${tr.dataset.mg}" class="btn ${k > -1 ? 'primary' : 'ghost'}" style="text-align:left; display:flex; gap:10px; align-items:center;"><b style="min-width:22px;">${k > -1 ? k + 1 : ''}</b>${esc(tr.children[0].textContent)}</button>`; }).join('')}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" class="btn ghost" style="width:auto;" id="mg-o-cancel">Cancel</button><button type="button" class="btn primary" style="width:auto;" id="mg-o-apply">Apply order</button></div>`;
+      box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const i = seq.indexOf(b.dataset.o); if (i > -1) seq.splice(i, 1); else seq.push(b.dataset.o); draw(); });
+      document.getElementById('mg-o-cancel').onclick = () => { box.style.display = 'none'; tbl.style.display = ''; };
+      document.getElementById('mg-o-apply').onclick = () => { const body = rowsAll()[0].parentNode, rs = rowsAll(); const first = seq.map(id => rs.find(r => r.dataset.mg === id)).filter(Boolean); const rest = rs.filter(r => !seq.includes(r.dataset.mg)); [...first, ...rest].forEach(r => body.appendChild(r)); box.style.display = 'none'; tbl.style.display = ''; }; };
+    tbl.style.display = 'none'; box.style.display = ''; draw();
+  };
   document.getElementById('mg-apply').onclick = () => {
     const inn = Number(document.getElementById('mg-inn')?.value) || 1; const rows = [];
     document.querySelectorAll('[data-mg]').forEach(tr => { const g = c => tr.querySelector('.' + c).value; rows.push({ id: tr.dataset.mg, runs: g('mg-runs'), balls: g('mg-balls'), out: g('mg-out'), ov: g('mg-ov'), rc: g('mg-rc'), wk: g('mg-wk'), ct: g('mg-ct') }); });
@@ -7275,6 +7561,7 @@ function openMatchGrid() {
 // ---- missing scores banner + bulk fill ----
 function renderMissingScoresBanner() {
   const el = document.getElementById('matches-missing-banner'); if (!el) return;
+  el.innerHTML = ''; return; // superseded by the 'matches without team scores' card
   const today = new Date().toISOString().slice(0, 10);
   const miss = cache.matches.filter(m => m.date < today && !matchHasScore(m));
   if (!miss.length) { el.innerHTML = ''; return; }
@@ -7608,7 +7895,7 @@ function assessmentItemCard(a) {
       ${techAssessHtml(a)}
     </div>
     <div class="itemToolbar">
-      <button type="button" class="btn ghost" data-asmc="${a.id}">Compare</button>
+      <button type="button" class="btn ghost" data-asmc="${a.id}">Compare with last</button>
       <button type="button" class="btn ghost" data-act="edit">Edit</button>
       <button type="button" class="btn danger" data-act="delete">×</button>
     </div>`;
@@ -7637,7 +7924,9 @@ function renderSkillAreaMetrics(template, checkedSkillAreas, existingRatings, ex
     // a bogus metric row.
     const savedForSkill = (existingRatings && existingRatings[skillArea] && typeof existingRatings[skillArea] === 'object') ? existingRatings[skillArea] : {};
     const extraMetrics = Object.keys(savedForSkill).filter(m => !cat.criteria.includes(m));
-    const allMetrics = [...cat.criteria, ...extraMetrics];
+    const savedCustom = (metricPrefs.custom[skillArea] || []).filter(m => !cat.criteria.includes(m) && !extraMetrics.includes(m));
+    const archivedHere = metricPrefs.archived[skillArea] || [];
+    const allMetrics = [...cat.criteria, ...savedCustom, ...extraMetrics].filter(m => !archivedHere.includes(m) || Object.prototype.hasOwnProperty.call(savedForSkill, m));
     const savedFormats = (existingFormatRatings && existingFormatRatings[skillArea] && typeof existingFormatRatings[skillArea] === 'object') ? existingFormatRatings[skillArea] : {};
     return `<div class="entityCard metric-skill-card" data-skill-area="${esc(skillArea)}" style="margin-top:10px;">
       <label class="field-label" style="margin-bottom:8px;">${esc(skillArea)} · Rate 1-10</label>
@@ -7651,6 +7940,7 @@ function renderSkillAreaMetrics(template, checkedSkillAreas, existingRatings, ex
     </div>`;
   }).join('');
   wireMetricRowEvents();
+  box.querySelectorAll('.metric-skill-card').forEach(metricArchiveDecorate);
 }
 // Format-specific metrics, layered on top of a Batting/Bowling skill area's
 // core criteria (see FORMAT_SKILLS above). formatFocusPickerHtml renders
@@ -7670,6 +7960,45 @@ function formatMetricsBlockHtml(skillArea, format, existingVals) {
     <label class="field-label" style="margin-bottom:6px; font-size:12.5px;">${esc(format)} Focus</label>
     ${skills.map(m => metricRowHtml(m, existingVals && Object.prototype.hasOwnProperty.call(existingVals, m) ? existingVals[m] : 5)).join('')}
   </div>`;
+}
+
+// ---- Saved custom metrics + archive (parity with individual app) ----
+let metricPrefs = { custom: {}, archived: {} }, metricPrefsLoaded = false;
+async function loadMetricPrefs() {
+  if (metricPrefsLoaded) return;
+  const { data } = await supabase.from('organizations').select('assessment_metric_prefs').eq('id', currentOrgId).maybeSingle();
+  const p = (data && data.assessment_metric_prefs) || {};
+  metricPrefs = { custom: p.custom || {}, archived: p.archived || {} }; metricPrefsLoaded = true;
+}
+async function saveMetricPrefs() {
+  const { error } = await supabase.rpc('set_assessment_metric_prefs', { p_org: currentOrgId, p_prefs: metricPrefs });
+  if (error) showToast('Could not save metric list: ' + error.message, 'error');
+}
+function metricArchiveDecorate(card) {
+  const area = card.dataset.skillArea;
+  card.querySelectorAll('.metric-row').forEach(row => {
+    if (row.querySelector('.metric-archive-btn')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'metric-archive-btn link-btn'; b.style.cssText = 'font-size:11px; margin-left:8px;'; b.textContent = 'Archive';
+    row.querySelector('b').after(b);
+    b.onclick = async () => {
+      const m = row.dataset.metric; (metricPrefs.archived[area] ||= []); if (!metricPrefs.archived[area].includes(m)) metricPrefs.archived[area].push(m);
+      row.remove(); await saveMetricPrefs(); metricArchivedPanel(card);
+    };
+  });
+  metricArchivedPanel(card);
+}
+function metricArchivedPanel(card) {
+  const area = card.dataset.skillArea, list = metricPrefs.archived[area] || [];
+  let panel = card.querySelector('.metric-archived-panel');
+  if (!panel) { panel = document.createElement('div'); panel.className = 'metric-archived-panel'; card.querySelector('.add-custom-metric-input').parentElement.after(panel); }
+  if (!list.length) { panel.innerHTML = ''; return; }
+  panel.innerHTML = `<button type="button" class="link-btn" style="font-size:12px; margin-top:6px;" data-toggle-arch>Archived metrics (${list.length})</button><div class="metric-arch-list" style="display:none; margin-top:4px;">${list.map(m => `<div style="display:flex; justify-content:space-between; align-items:center; padding:3px 0;"><span class="muted">${esc(m)}</span><button type="button" class="btn ghost" style="width:auto; padding:2px 8px; font-size:11px;" data-unarch="${esc(m)}">Unarchive</button></div>`).join('')}</div>`;
+  panel.querySelector('[data-toggle-arch]').onclick = () => { const l = panel.querySelector('.metric-arch-list'); l.style.display = l.style.display === 'none' ? '' : 'none'; };
+  panel.querySelectorAll('[data-unarch]').forEach(b => b.onclick = async () => {
+    const m = b.dataset.unarch; metricPrefs.archived[area] = (metricPrefs.archived[area] || []).filter(x => x !== m); await saveMetricPrefs();
+    if (!card.querySelector(`[data-metric="${CSS.escape(m)}"]`)) { const w = document.createElement('div'); w.innerHTML = metricRowHtml(m, 5); const row = w.firstElementChild; card.insertBefore(row, card.querySelector('.add-custom-metric-input').parentElement); applyMetricAssessedState(row); row.querySelector('.metric-assessed-check').onchange = () => applyMetricAssessedState(row); row.querySelector('.metric-slider').oninput = () => { row.querySelector('.metric-value-display').textContent = row.querySelector('.metric-slider').value; }; }
+    metricArchiveDecorate(card);
+  });
 }
 function metricRowHtml(metricName, value) {
   return `<div class="metric-row" data-metric="${esc(metricName)}" style="margin-bottom:14px; font-family:inherit; font-size:14px; transition:opacity .15s;">
@@ -7707,6 +8036,7 @@ function wireMetricRowEvents() {
       row.querySelector('.metric-assessed-check').onchange = () => applyMetricAssessedState(row);
       row.querySelector('.metric-slider').oninput = () => { row.querySelector('.metric-value-display').textContent = row.querySelector('.metric-slider').value; };
       input.value = '';
+      { const area = card.dataset.skillArea; (metricPrefs.custom[area] ||= []); if (!metricPrefs.custom[area].includes(name)) { metricPrefs.custom[area].push(name); saveMetricPrefs(); } metricArchiveDecorate(card); }
     };
   });
   // Format Focus: checking a format inserts its extra metric block right
@@ -7753,8 +8083,9 @@ function assessmentFormHtml(a) {
     </div>
     <button class="btn primary" id="sheet-save-assessment-btn" style="margin-top:14px; width:auto;">${a ? 'Save changes' : 'Save Assessment'}</button>`;
 }
-function openAssessmentForm(a) {
+async function openAssessmentForm(a) {
   editing.assessments = a ? a.id : null;
+  await loadMetricPrefs();
   openSheet(assessmentFormHtml(a));
   const initialTemplate = getAssessmentTemplateById(null); // always start from default view; existing ratings still shown regardless of which template originally created them
   renderAssessmentCriteriaGroups(initialTemplate, a?.disciplines || [], a?.ratings || {}, a?.format_ratings || {});
@@ -7787,7 +8118,7 @@ function openAssessmentForm(a) {
       const wrapper = document.createElement('div');
       wrapper.innerHTML = `<div class="entityCard metric-skill-card" data-skill-area="${esc(skillArea)}" style="margin-top:10px;">
         <label class="field-label" style="margin-bottom:8px;">${esc(skillArea)} · Rate 1-10</label>
-        ${cat.criteria.map(m => metricRowHtml(m, 5)).join('')}
+        ${[...cat.criteria, ...(metricPrefs.custom[skillArea] || []).filter(m => !cat.criteria.includes(m))].filter(m => !(metricPrefs.archived[skillArea] || []).includes(m)).map(m => metricRowHtml(m, 5)).join('')}
         <div style="display:flex; gap:6px; margin-top:4px;">
           <input type="text" class="add-custom-metric-input" placeholder="Add custom metric" style="flex:1;">
           <button type="button" class="btn ghost add-custom-metric-btn" style="width:auto;">+ Add</button>
@@ -7796,6 +8127,7 @@ function openAssessmentForm(a) {
       </div>`;
       ratingsBox.appendChild(wrapper.firstElementChild);
       wireMetricRowEvents();
+      ratingsBox.querySelectorAll('.metric-skill-card').forEach(metricArchiveDecorate);
     } else {
       ratingsBox.querySelector(`[data-skill-area="${CSS.escape(skillArea)}"]`)?.remove();
       if (!ratingsBox.children.length) ratingsBox.innerHTML = '<div class="empty-state">Select at least one skill area above to rate it.</div>';
@@ -11694,7 +12026,7 @@ function cpRender() { const root = document.getElementById('camps-root'); if (!r
 function cpListHtml() {
   const t = cpToday();
   const card = c => { const days = cpDays(c).length, live = c.start_date <= t && (c.end_date || c.start_date) >= t, past = (c.end_date || c.start_date) < t; return `<div class="itemCard"><div class="itemMain"><b>${esc(c.name)}</b> <span class="tagPill">${esc(c.kind)}</span>${live ? ' <span class="tagPill" style="background:var(--green);color:#fff">Live</span>' : ''}<div class="muted">${esc(c.start_date)}${c.end_date && c.end_date !== c.start_date ? ' → ' + esc(c.end_date) : ''} · ${days} day${days === 1 ? '' : 's'}${c.team_id ? ' · ' + esc(nameById(cache.teams, c.team_id)) : ''}${(c.venues || [])[0] ? ' · ' + esc(c.venues[0]) : ''}</div><div class="muted" style="font-size:12px">${cpPool(c).length} players · ${(c.rows || []).length} schedule rows${past ? ' · finished' : ''}</div></div><div class="itemToolbar"><button type="button" class="btn ghost" data-cp="open" data-id="${c.id}">Open</button></div></div>`; };
-  return `<div class="panelToolbar"><button type="button" class="btn primary" data-cp="new">+ New camp / clinic</button><button type="button" class="btn secondary" data-cp="import">Import schedule</button></div>
+  return `<div class="panelToolbar"><button type="button" class="btn primary" data-cp="new">+ New camp / clinic</button><button type="button" class="btn secondary" data-cp="import">Import schedule</button><button type="button" class="btn secondary" data-cp="frompast">From past sessions</button></div>
     ${CP.list.length ? CP.list.map(card).join('') : '<div class="empty-state">No camps yet. Create one, start from a template, or import a schedule from Excel.</div>'}
     ${CP.tpls.length ? `<div class="sectionHeading" style="margin-top:20px">Templates</div>${CP.tpls.map(c => `<div class="list-item"><span><b>${esc(c.name)}</b> <span class="muted">${c.template_days || cpDays(c).length} day(s)</span></span><button type="button" class="link-btn danger" data-cp="deltpl" data-id="${c.id}">Delete</button></div>`).join('')}` : ''}`;
 }
@@ -11739,7 +12071,7 @@ function cpDetailHtml(c) {
   else body = cpReportHtml(c, pool, days);
   return `<button type="button" class="link-btn" data-cp="back">← All camps</button>
     <div class="hero" style="margin:6px 0 10px"><h2 style="margin:0">${esc(c.name)} <span class="tagPill">${esc(c.kind)}</span></h2><div class="muted">${esc(c.start_date)}${c.end_date && c.end_date !== c.start_date ? ' → ' + esc(c.end_date) : ''} · ${days.length} day${days.length === 1 ? '' : 's'}</div></div>
-    <div class="panelToolbar" style="flex-wrap:wrap"><button type="button" class="btn secondary" style="width:auto" data-cp="edit" data-id="${c.id}">Edit</button><button type="button" class="btn secondary" style="width:auto" data-cp="groups" data-id="${c.id}">Groups</button><button type="button" class="btn secondary" style="width:auto" data-cp="print" data-id="${c.id}">Print sheet</button><button type="button" class="btn ghost" style="width:auto" data-cp="savetpl" data-id="${c.id}">Save as template</button><button type="button" class="btn danger" style="width:auto" data-cp="del" data-id="${c.id}">Delete</button></div>
+    <div class="panelToolbar" style="flex-wrap:wrap"><button type="button" class="btn secondary" style="width:auto" data-cp="edit" data-id="${c.id}">Edit</button><button type="button" class="btn secondary" style="width:auto" data-cp="groups" data-id="${c.id}">Groups</button><button type="button" class="btn secondary" style="width:auto" data-cp="print" data-id="${c.id}">Print sheet</button><button type="button" class="btn secondary" style="width:auto" data-cp="summary" data-id="${c.id}">Summary report</button><button type="button" class="btn ghost" style="width:auto" data-cp="savetpl" data-id="${c.id}">Save as template</button><button type="button" class="btn danger" style="width:auto" data-cp="del" data-id="${c.id}">Delete</button></div>
     <div style="display:flex;gap:6px;margin:10px 0">${tabs.map(([k, l]) => `<button type="button" class="btn ${CP.tab === k ? 'primary' : 'ghost'}" style="width:auto;padding:5px 14px" data-cp="tab" data-v="${k}">${l}</button>`).join('')}</div>${body}`;
 }
 const CP_SKILLS = () => ['Batting', 'Bowling', 'Fielding', 'Wicketkeeping'].flatMap(a => (DEFAULT_ASSESSMENT_TEMPLATE.categories.find(c => c.category === a) || { criteria: [] }).criteria.map(n => ({ a, n, k: `skill|${a}|${n}` })));
@@ -11893,6 +12225,55 @@ async function cpImportRead() {
   if (!parsed) { box.innerHTML = '<div class="empty-state">Could not read a schedule. Check the header row and dates.</div>'; return; }
   box.innerHTML = `<div class="card" style="margin-top:8px"><b>${parsed.rows.length} rows</b> from ${esc(parsed.dates[0])} to ${esc(parsed.dates[parsed.dates.length - 1])}${parsed.groups.length ? ' · groups: ' + esc(parsed.groups.join(', ')) : ''}</div><label style="display:block;margin-top:8px">Camp name<input id="cpi-name" placeholder="e.g. Winter camp"></label><label style="display:block;margin-top:6px">Team<select id="cpi-team"><option value="">All teams</option>${cache.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label><button type="button" class="btn primary" style="width:auto;margin-top:8px" data-cp="importgo">Create camp</button>`;
 }
+
+// ---- Camp from past sessions (parity with individual app) ----
+let cpFsSel = new Set(), cpFsAll = [];
+function cpFsFiltered() {
+  const from = document.getElementById('cfsFrom').value, to = document.getElementById('cfsTo').value, team = document.getElementById('cfsTeam').value;
+  return cpFsAll.filter(x => (!from || x.date >= from) && (!to || x.date <= to) && (!team || x.team_id === team));
+}
+function cpFsRender(reset) {
+  const L = cpFsFiltered();
+  cpFsSel = reset ? new Set(L.map(x => x.id)) : new Set([...cpFsSel].filter(id => L.some(x => x.id === id)));
+  document.getElementById('cfsList').innerHTML = L.length ? L.map(x => `<label class="list-item" style="cursor:pointer; gap:8px; justify-content:flex-start;"><input type="checkbox" style="width:auto;" data-id="${x.id}" ${cpFsSel.has(x.id) ? 'checked' : ''}><span style="min-width:0;"><b>${esc(x.date)}${x.time ? ' · ' + esc(x.time.slice(0, 5)) : ''}</b><div class="muted" style="font-size:12.5px;">${esc(x.title || x.focus || 'Session')} · ${esc(nameById(cache.teams, x.team_id))}</div></span></label>`).join('') : '<div class="muted">No sessions in this range that are not already in a camp.</div>';
+  document.querySelectorAll('#cfsList input[type=checkbox]').forEach(cb => cb.onchange = () => { cb.checked ? cpFsSel.add(cb.dataset.id) : cpFsSel.delete(cb.dataset.id); document.getElementById('cfsCount').textContent = cpFsSel.size + ' session' + (cpFsSel.size === 1 ? '' : 's') + ' selected'; });
+  document.getElementById('cfsCount').textContent = cpFsSel.size + ' session' + (cpFsSel.size === 1 ? '' : 's') + ' selected';
+}
+async function cpFromPastOpen() {
+  if (!cache.teams.length) await loadTeams();
+  const yr = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10), t = new Date().toISOString().slice(0, 10);
+  const { data } = await supabase.from('sessions').select('id, date, time, duration, title, focus, venue, team_id, camp_id').eq('org_id', currentOrgId).is('camp_id', null).gte('date', yr).order('date');
+  cpFsAll = data || [];
+  const from = (cpFsAll[0] && cpFsAll[0].date) || new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+  openSheet(sheetHead('Camp from past sessions') + `<p class="muted" style="margin-top:0;">Pick sessions you've already run. They become the camp's schedule and stay linked to it, with their attendance and notes untouched.</p>
+    <div class="formgrid"><label>From<input type="date" id="cfsFrom" value="${from}"></label><label>To<input type="date" id="cfsTo" value="${t}"></label>
+    <label class="full">Team<select id="cfsTeam"><option value="">All teams</option>${cache.teams.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+    <label class="full">Camp name<input id="cfsName" placeholder="e.g. Pre-season camp"></label></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 6px;"><b id="cfsCount"></b><div style="display:flex; gap:6px;"><button type="button" class="btn secondary" style="width:auto; padding:4px 10px;" id="cfsAll">Select all</button><button type="button" class="btn secondary" style="width:auto; padding:4px 10px;" id="cfsNone">None</button></div></div>
+    <div id="cfsList" style="max-height:50vh; overflow-y:auto;"></div>
+    <button type="button" class="btn primary" style="margin-top:12px; width:auto;" id="cfsCreate">Create camp</button>`);
+  ['cfsFrom', 'cfsTo', 'cfsTeam'].forEach(id => document.getElementById(id).addEventListener('change', () => cpFsRender(true)));
+  document.getElementById('cfsAll').onclick = () => { cpFsSel = new Set(cpFsFiltered().map(x => x.id)); cpFsRender(false); cpFsSel = new Set(cpFsFiltered().map(x => x.id)); cpFsRender(false); };
+  document.getElementById('cfsNone').onclick = () => { cpFsSel = new Set(); document.querySelectorAll('#cfsList input').forEach(c => c.checked = false); document.getElementById('cfsCount').textContent = '0 sessions selected'; };
+  document.getElementById('cfsCreate').onclick = cpFromPastCreate;
+  cpFsRender(true);
+}
+async function cpFromPastCreate() {
+  const sel = cpFsFiltered().filter(x => cpFsSel.has(x.id));
+  if (!sel.length) { showToast('Pick at least one session.', 'error'); return; }
+  const dates = sel.map(x => x.date).sort(), start = dates[0], end = dates[dates.length - 1];
+  const name = document.getElementById('cfsName').value.trim() || ('Camp · ' + start + (end !== start ? ' – ' + end : ''));
+  const teams = [...new Set(sel.map(x => x.team_id).filter(Boolean))];
+  const vc = {}; sel.forEach(x => { if (x.venue) vc[x.venue] = (vc[x.venue] || 0) + 1; });
+  const venues = Object.keys(vc).sort((a, b) => vc[b] - vc[a]);
+  const addMin = (t, m) => { if (!t) return ''; const [h, mi] = t.slice(0, 5).split(':').map(Number); const v = h * 60 + mi + m; return String(Math.floor(v / 60) % 24).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+  const rows = sel.map(x => { const txt = String(x.focus || x.title || 'Session').trim(); return { id: cpUid('rw'), date: x.date, start: x.time ? x.time.slice(0, 5) : '', end: x.time ? addMin(x.time, Number(x.duration) || 90) : '', whole: true, cells: { '*': { text: txt, type: cpGuessType(txt), note: '' } }, _sid: x.id }; });
+  const camp = { org_id: currentOrgId, name, kind: 'Camp', team_id: teams.length === 1 ? teams[0] : null, start_date: start, end_date: end, venues, stage_ids: [], batches: [], rows: rows.map(({ _sid, ...r }) => r), themes: {}, attendance: {}, reviews: {}, created_by: session.user.id };
+  const { data, error } = await supabase.from('camps').insert(camp).select('*').single();
+  if (error) { showToast(error.message, 'error'); return; }
+  for (let i = 0; i < rows.length; i++) { await supabase.from('sessions').update({ camp_id: data.id, camp_row_id: data.rows[i] ? data.rows[i].id : rows[i].id }).eq('id', rows[i]._sid); }
+  closeSheet(); CP.openId = data.id; CP.tab = 'schedule'; await loadCampsPanel();
+}
 async function cpImportGo() {
   const p = CP.imp, name = document.getElementById('cpi-name').value.trim(); if (!p || !name) { showToast('Give the camp a name.', 'error'); return; }
   const c = { org_id: currentOrgId, name, kind: 'Camp', team_id: document.getElementById('cpi-team').value || null, start_date: p.dates[0], end_date: p.dates[p.dates.length - 1], venues: [], stage_ids: [], batches: [], rows: [], themes: {}, attendance: {}, reviews: {}, created_by: session.user.id };
@@ -11901,6 +12282,50 @@ async function cpImportGo() {
   if (c.batches.length > 1) { const tmp = { ...c, batches: c.batches }; const pool = cpPool(tmp); pool.forEach((pl, i) => c.batches[i % c.batches.length].ids.push(pl.id)); }
   const { data, error } = await supabase.from('camps').insert(c).select('*').single(); if (error) { showToast(error.message, 'error'); return; }
   closeSheet(); CP.openId = data.id; CP.tab = 'schedule'; await loadCampsPanel();
+}
+
+// ---- Camp summary report (parity with individual app) ----
+
+async function cpSummaryOpen(c) {
+  const days = cpDays(c), pool = cpPool(c);
+  const auto = `${c.name} ran for ${days.length} day${days.length === 1 ? '' : 's'}${c.start_date ? ' from ' + c.start_date : ''}${(c.venues || []).length ? ' at ' + c.venues.join(' / ') : ''}${c.team_id ? ' for ' + nameById(cache.teams, c.team_id) : ''}. ${pool.length} player${pool.length === 1 ? ' was' : 's were'} in the camp.${(c.rows || []).length ? ` The schedule had ${(c.rows || []).length} blocks across the days.` : ''}`;
+  openSheet(sheetHead('Camp summary — ' + c.name) + `<label class="full">Summary <span class="muted" style="font-weight:400; font-size:12px;">(written from your camp data, edit freely)</span><textarea id="cps-text" rows="6">${esc(c.summary_text != null ? c.summary_text : auto)}</textarea></label>
+    <label class="full" style="margin-top:10px;">Next steps <span class="muted" style="font-weight:400; font-size:12px;">(optional, e.g. Camp 2 squad announced on 5 Nov)</span><textarea id="cps-next" rows="3">${esc(c.next_steps || '')}</textarea></label>
+    <div style="display:flex; gap:8px; margin-top:12px;"><button type="button" class="btn primary" style="width:auto;" id="cps-go">Save &amp; open report</button><button type="button" class="btn ghost" style="width:auto;" id="cps-reset">Reset to auto text</button></div>`);
+  document.getElementById('cps-reset').onclick = () => { document.getElementById('cps-text').value = auto; };
+  document.getElementById('cps-go').onclick = async () => {
+    c.summary_text = document.getElementById('cps-text').value.trim() || null; c.next_steps = document.getElementById('cps-next').value.trim() || null;
+    const { error } = await supabase.from('camps').update({ summary_text: c.summary_text, next_steps: c.next_steps }).eq('id', c.id);
+    if (error) { showToast(error.message, 'error'); return; }
+    closeSheet(); cpSummaryReport(c);
+  };
+}
+async function cpSummaryReport(c) {
+  const days = cpDays(c), rows = c.rows || [], att = c.attendance || {};
+  const pool = cpPool(c);
+  const mins = r => { if (!r.start || !r.end) return 0; const [a, b] = r.start.split(':').map(Number), [x, y] = r.end.split(':').map(Number); const d = (x * 60 + y) - (a * 60 + b); return d > 0 ? d : 0; };
+  const by = {}; let tot = 0;
+  rows.forEach(r => Object.values(r.cells || {}).forEach(cell => { const m = mins(r); const t = cell.type || 'other'; by[t] = (by[t] || 0) + m; tot += m; }));
+  const attDays = days.filter(d => att[d] && Object.keys(att[d]).length);
+  const avgAtt = attDays.length && pool.length ? Math.round(attDays.reduce((s, d) => s + Object.values(att[d]).filter(v => v === 'present' || v === 'late').length, 0) / attDays.length / pool.length * 100) : null;
+  const { data: asm } = await supabase.from('assessments').select('player_id, date').eq('org_id', currentOrgId).gte('date', c.start_date).lte('date', c.end_date || c.start_date);
+  const assessed = new Set((asm || []).filter(a => pool.some(p => p.id === a.player_id)).map(a => a.player_id)).size;
+  const tile = (l, v) => `<div style="flex:1; min-width:110px; border:1px solid #dfe5e2; border-radius:10px; padding:8px 10px;"><div style="font-size:18px; font-weight:700;">${v}</div><div style="font-size:11px; color:#667; text-transform:uppercase;">${l}</div></div>`;
+  const blocks = Object.entries(by).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).map(([t, m]) => `<tr><td style="padding:4px 8px; border-bottom:1px solid #e6ebe8;">${esc(cpType(t).label)}</td><td style="padding:4px 8px; border-bottom:1px solid #e6ebe8; text-align:right;">${(m / 60).toFixed(1)} h · ${Math.round(m / tot * 100)}%</td></tr>`).join('');
+  const themes = days.map((d, i) => (c.themes || {})[d] ? `<span class="tagPill" style="margin-right:6px;">Day ${i + 1}: ${esc(c.themes[d])}</span>` : '').join('');
+  const sched = days.map((d, i) => { const rs = cpRowsOn(c, d); return rs.length ? `<div style="margin-top:8px; break-inside:avoid;"><b>Day ${i + 1} · ${esc(d)}</b>${rs.map(r => `<div style="font-size:12.5px; padding:2px 0;">${esc(r.start || '')}${r.end ? '–' + esc(r.end) : ''} · ${esc(Object.values(r.cells || {}).map(x => x.text).filter(Boolean).join(' / '))}</div>`).join('')}</div>` : ''; }).join('');
+  const rev = c.reviews || {}; const rc = { in: 0, maybe: 0, out: 0 }; Object.values(rev).forEach(x => { if (x && rc[x.rec] != null) rc[x.rec]++; });
+  const decided = rc.in + rc.maybe + rc.out;
+  const html = `<div style="font-size:18px; font-weight:700;">${esc(c.name)} — Camp Summary</div><div style="color:#555; margin-bottom:10px;">${esc(c.start_date)}${c.end_date && c.end_date !== c.start_date ? ' → ' + esc(c.end_date) : ''}${(c.venues || []).length ? ' · ' + esc(c.venues.join(' / ')) : ''}${c.team_id ? ' · ' + esc(nameById(cache.teams, c.team_id)) : ''}${c.coaches ? ' · Coaches: ' + esc(c.coaches) : ''}</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">${tile('Days', days.length)}${tile('Players', pool.length)}${tile('Avg attendance', avgAtt != null ? avgAtt + '%' : '—')}${tile('Assessed', pool.length ? assessed + ' / ' + pool.length : '—')}</div>
+    ${c.summary_text ? `<div class="sectionHeading">Summary</div><div style="white-space:pre-wrap; font-size:13px;">${esc(c.summary_text)}</div>` : ''}
+    ${themes ? `<div class="sectionHeading">Daily themes</div><div>${themes}</div>` : ''}
+    ${blocks ? `<div class="sectionHeading">What was delivered</div><table style="width:100%; border-collapse:collapse; font-size:13px;"><tbody>${blocks}</tbody></table>` : ''}
+    ${decided ? `<div class="sectionHeading">Selection outcome</div><div style="display:flex; gap:8px;">${tile('In', rc.in)}${tile('Maybe', rc.maybe)}${tile('Out', rc.out)}</div>` : ''}
+    ${c.next_steps ? `<div class="sectionHeading">Next steps</div><div style="white-space:pre-wrap; font-size:13px;">${esc(c.next_steps)}</div>` : ''}
+    ${c.notes ? `<div class="sectionHeading">Notes</div><div style="white-space:pre-wrap; font-size:13px;">${esc(c.notes)}</div>` : ''}
+    ${sched ? `<div class="sectionHeading">Schedule</div>${sched}` : ''}`;
+  printWithBranding(`Camp summary — ${c.name}`, html);
 }
 // ---- delegated events ----
 document.addEventListener('click', async e => {
@@ -11911,8 +12336,10 @@ document.addEventListener('click', async e => {
   if (a === 'tab') { CP.tab = el.dataset.v; return cpRender(); }
   if (a === 'new') { openSheet(cpFormHtml(null)); return; }
   if (a === 'edit') { openSheet(cpFormHtml(c)); return; }
+  if (a === 'summary') { if (c) cpSummaryOpen(c); return; }
   if (a === 'saveform') return cpSaveForm(id);
   if (a === 'import') { openSheet(cpImportHtml()); return; }
+  if (a === 'frompast') { cpFromPastOpen(); return; }
   if (a === 'importread') return cpImportRead();
   if (a === 'importgo') return cpImportGo();
   if (a === 'del') { if (!confirm(`Delete "${c.name}" with its schedule and attendance? Players and their records are not affected.`)) return; const { error } = await supabase.from('camps').delete().eq('id', id); if (error) { showToast(error.message, 'error'); return; } CP.openId = null; return loadCampsPanel(); }
@@ -12150,6 +12577,55 @@ async function runRxTournamentReport() {
     ${rxSec('Selection evidence')}<table class="rx-t"><tr><th>Player</th><th>Skill avg</th><th>Runs</th><th>Wkts</th><th>Matches</th><th style="text-align:left">Coach note</th></tr>${evid.map(e => `<tr><td>${esc(e.p.name)}</td><td style="${rxHeat(e.all)}text-align:center">${rxF1(e.all)}</td><td>${e.S.inns ? e.S.runs : '—'}</td><td>${e.S.bb ? e.S.wk : '—'}</td><td>${e.S.m}</td><td style="text-align:left"><div class="rx-edit" contenteditable="true" data-rx-pick="${e.p.id}" data-rx-tid="${t.id}" style="min-height:18px;padding:2px 4px">${esc(e.note)}</div></td></tr>`).join('')}</table><div class="rx-muted rx-noprint">Notes save automatically when you click away.</div>
     ${rxSec('What we learned')}<div class="rx-edit" contenteditable="true" data-rx-learned="${t.id}">${esc(t.learned || '')}</div><div class="rx-muted rx-noprint">Saves automatically when you click away.</div>`;
 }
+
+// ---- Insights extras: Result drivers, Batting depth, Start conversion (parity with individual app) ----
+function rxInsightsExtras(ms, players) {
+  let out = '';
+  const med = a => { a = a.slice().sort((x, y) => x - y); const n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : 0; };
+  const card = html => `<div class="rx-card" style="border:1px solid #dfe5e2; border-radius:10px; padding:10px 12px; line-height:1.7; font-size:13px;">${html}</div>`;
+  const scored = ms.filter(m => m.our_runs != null && m.opp_runs != null);
+  if (scored.length >= 3) {
+    const rows = scored.map(m => ({ our: Number(m.our_runs), opp: Number(m.opp_runs), good: rxOutcome(m) === 'W', oc: rxOutcome(m) }));
+    const r50 = x => Math.max(50, Math.round(x / 50) * 50), to = r50(med(rows.map(r => r.our))), tp = r50(med(rows.map(r => r.opp)));
+    const A = rows.filter(r => r.our >= to), B = rows.filter(r => r.opp >= tp), rest = rows.filter(r => r.our < to);
+    const outc = a => { const w = a.filter(r => r.oc === 'W').length, d = a.filter(r => r.oc === 'D').length, l = a.filter(r => r.oc === 'L').length; return [w ? w + ' won' : '', d ? d + ' drawn' : '', l ? l + ' lost' : ''].filter(Boolean).join(' · ') || 'no result'; };
+    const L = [`When we scored ${to}+ (${A.length} match${A.length === 1 ? '' : 'es'}): won ${A.filter(r => r.good).length} of ${A.length}.`, `When the opposition scored ${tp}+ (${B.length} match${B.length === 1 ? '' : 'es'}): ${outc(B)}.`];
+    if (rest.length) L.push(`When we scored under ${to} (${rest.length}): won ${rest.filter(r => r.good).length} of ${rest.length}.`);
+    const ra = A.length ? A.filter(r => r.good).length / A.length : 0, rb = rest.length ? rest.filter(r => r.good).length / rest.length : 0;
+    const read = A.length && rest.length && ra > rb ? `Reaching ${to} is the clearest route to a good start.` : '';
+    out += rxSec('Result drivers') + card(L.join('<br>') + (read ? `<div style="margin-top:6px"><b>Read-out:</b> ${read}</div>` : ''));
+  }
+  // Batting depth: runs by position (order the batters were entered)
+  const b = [0, 0, 0], gr = {}; let tot = 0;
+  ms.forEach(m => (m.batting_review || []).forEach(r => { if (!r || !r.playerId) return; const k = m.id + '|' + (r.inn || 1); (gr[k] = gr[k] || []).push(rxN(r.runs) || 0); }));
+  Object.values(gr).forEach(a => a.forEach((v, i) => { b[i < 3 ? 0 : i < 7 ? 1 : 2] += v; tot += v; }));
+  if (tot >= 60) {
+    const p = b.map(v => Math.round(v * 100 / tot)), cols = ['#10b981', '#3b82f6', '#b8860b'], lab = ['Top 3', 'No. 4–7', 'No. 8–11'];
+    out += rxSec('Batting depth') + card(`<div style="display:flex;height:18px;border-radius:9px;overflow:hidden">${p.map((v, i) => `<i style="width:${Math.max(v, 0)}%;background:${cols[i]}"></i>`).join('')}</div><div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:12.5px">${p.map((v, i) => `<span><b style="color:${cols[i]}">${v}%</b> ${lab[i]}</span>`).join('')}</div><div class="rx-muted" style="margin-top:6px">${p[0] >= 65 ? 'Runs lean heavily on the top three.' : p[2] < 8 ? 'The tail adds very little.' : 'Runs are shared fairly across the order.'} Uses the order batters were entered in each innings.</div>`);
+  }
+  // Start conversion
+  let i30 = 0, i50 = 0, i100 = 0; const gone = {};
+  ms.forEach(m => (m.batting_review || []).forEach(r => { if (!r || !r.playerId) return; const v = rxN(r.runs) || 0; if (v >= 30) i30++; if (v >= 50) i50++; if (v >= 100) i100++; if (v >= 30 && v < 50 && goalIsOut(r.dismissal)) { const g = gone[r.playerId] = gone[r.playerId] || { n: nameById(players, r.playerId), c: 0 }; g.c++; } }));
+  if (i30 >= 3) {
+    const g = Object.values(gone).sort((a, c) => c.c - a.c).slice(0, 3), pc = (a, c) => c ? Math.round(a * 100 / c) + '%' : '0%';
+    out += rxSec('Start conversion') + card(`Reached 30: <b>${i30}</b> → went on to 50: <b>${i50}</b> (${pc(i50, i30)}) → 100: <b>${i100}</b><br>${g.length ? 'Got out between 30 and 49: ' + g.map(x => esc(x.n) + (x.c > 1 ? ' ×' + x.c : '')).join(', ') : '<span class="rx-muted">Nobody was dismissed between 30 and 49.</span>'}`);
+  }
+  // Bowler profiles
+  { const PS = players.map(p => ({ p, S: rxPlayerStats(ms, p.id) }));
+    const tb = PS.reduce((a, x) => a + x.S.bb, 0), tr = PS.reduce((a, x) => a + x.S.rc, 0), tw = PS.reduce((a, x) => a + x.S.wk, 0);
+    const tE = tb ? tr * 6 / tb : null, tS = tw ? tb / tw : null;
+    const cap = ms.length ? ms.map(m => isMultiDayFmt(m.format) ? 3 : 5.5).reduce((a, c) => a + c, 0) / ms.length : 5.5;
+    const tag = (t, c) => `<span style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:${c};border:1px solid ${c};border-radius:10px;padding:1px 7px;white-space:nowrap">${t}</span>`;
+    const B = PS.filter(x => x.S.bb >= 12).map(({ p, S }) => { const ec = S.rc * 6 / S.bb, sr = S.wk ? S.bb / S.wk : null, av = S.wk ? S.rc / S.wk : null, md = (S.mdn || 0) * 6 * 100 / S.bb;
+      const pr = tE && ec <= tE * 0.9 && ec <= cap, st = tS && sr && sr <= tS * 0.85, ex = (tE && ec >= tE * 1.15) || ec >= cap * 1.2;
+      const t = pr && st ? ['ALL-ROUND', '#047857'] : st ? ['STRIKE', '#047857'] : pr ? ['PRESSURE', '#047857'] : ex ? ['EXPENSIVE', '#d32f2f'] : ['STEADY', '#6b7a74'];
+      return { p, ec, sr, av, md, t, vs: tE ? Math.round((ec - tE) / tE * 100) : 0 }; }).sort((a, b) => a.ec - b.ec);
+    if (B.length >= 2) out += rxSec('Bowler profiles') + `<table class="rx-t"><tr><th>Bowler</th><th>Econ</th><th>Avg</th><th>SR</th><th>Mdn %</th><th>vs team</th><th>Type</th></tr>${B.map(x => `<tr><td>${esc(x.p.name)}</td><td>${x.ec.toFixed(2)}</td><td>${x.av != null ? x.av.toFixed(1) : '–'}</td><td>${x.sr != null ? x.sr.toFixed(0) : '–'}</td><td>${Math.round(x.md)}%</td><td><b style="color:${x.vs <= -5 ? '#047857' : x.vs >= 5 ? '#d32f2f' : '#6b7a74'}">${x.vs > 0 ? '+' : x.vs < 0 ? '−' : ''}${Math.abs(x.vs)}%</b></td><td>${tag(x.t[0], x.t[1])}</td></tr>`).join('')}</table><div class="rx-muted" style="margin-top:6px">SR is balls per wicket. Mdn % is the share of overs that were maidens. "vs team" is economy against the team average (green = cheaper). Pressure: economy 10% better than the team's and under ${cap.toFixed(1)} an over. Strike: a wicket 15% quicker than the team's. Expensive: 15% worse than the team or over ${(cap * 1.2).toFixed(1)} an over.</div>`;
+    // All-rounder value
+    const A = PS.filter(x => x.S.runs > 0 && x.S.wk > 0).map(x => ({ n: x.p.name, runs: x.S.runs, w: x.S.wk, v: x.S.runs / 30 + x.S.wk * 0.6 })).sort((a, b) => b.v - a.v).slice(0, 6);
+    if (A.length) out += rxSec('All-rounder value') + `<table class="rx-t"><tr><th>Player</th><th>Runs</th><th>Wkts</th><th>Value</th></tr>${A.map(x => `<tr><td>${esc(x.n)}</td><td>${x.runs}</td><td>${x.w}</td><td>${x.v.toFixed(1)}</td></tr>`).join('')}</table><div class="rx-muted" style="margin-top:6px">Value = runs ÷ 30 + wickets × 0.6, so a wicket counts about the same as 20 runs.</div>`; }
+  return out;
+}
 async function runRxInsightsReport() {
   const out = document.getElementById('report-output'), teamId = document.getElementById('report-team-filter').value; if (!teamId) { out.innerHTML = '<div class="empty-state">Choose a team.</div>'; return; }
   out.innerHTML = '<div class="empty-state">Generating...</div>'; if (!cache.players.length) await loadPlayers();
@@ -12165,6 +12641,7 @@ async function runRxInsightsReport() {
     ${rxSec('Batting form')}${form.length ? `<table class="rx-t"><tr><th>Player</th><th>Innings</th><th>Average overall</th><th>Average recent</th><th>Form</th></tr>${form.map(f => `<tr><td>${esc(f.p.name)}</td><td>${f.n}</td><td>${rxF1(f.all)}</td><td>${rxF1(f.rec)} ${rxSpark([f.all, f.rec])}</td><td style="text-align:left">${tag(f.tag)}</td></tr>`).join('')}</table><div class="rx-muted">Recent is the last few innings. In form means 20% above overall, out of form 30% below.</div>` : '<div class="rx-muted">Needs players with at least 3 innings.</div>'}
     ${rxSec('Bowling control')}${bowl.length ? `<table class="rx-t"><tr><th>Bowler</th><th>Overs</th><th>Wkts</th><th>Economy</th><th>Strike rate</th><th>Flag</th></tr>${bowl.map(({ p, S }) => `<tr><td>${esc(p.name)}</td><td>${ballsToOv(S.bb)}</td><td>${S.wk}</td><td>${rxF2(S.econ)}</td><td>${S.wk ? rxF0(S.bb / S.wk) : '—'}</td><td style="text-align:left">${S.econ > 7 ? `<span style="color:${RX_C.r}">Expensive</span>` : S.econ < 4.5 ? `<span style="color:${RX_C.g}">Tight</span>` : ''}</td></tr>`).join('')}</table>` : '<div class="rx-muted">Needs bowlers with at least 4 overs.</div>'}
     ${rxSec('Fielding reliability')}${field.length ? `<table class="rx-t"><tr><th>Player</th><th>Matches</th><th>Catches</th><th>Misfields</th><th>Misfields per match</th></tr>${field.sort((a, b) => b.S.mf / b.S.m - a.S.mf / a.S.m).map(({ p, S }) => `<tr><td>${esc(p.name)}</td><td>${S.m}</td><td>${S.ct}</td><td>${S.mf}</td><td>${rxF1(S.mf / S.m)}</td></tr>`).join('')}</table>` : '<div class="rx-muted">No fielding data yet.</div>'}
+    ${rxInsightsExtras(ms, players)}
     ${rxSec('Opposition record')}${rec(opp) ? `<table class="rx-t"><tr><th>Opponent</th><th>P</th><th>W</th><th>L</th><th>D/T</th></tr>${rec(opp)}</table>` : '<div class="rx-muted">No opponent played twice yet.</div>'}
     ${rxSec('Venue record')}${rec(ven) ? `<table class="rx-t"><tr><th>Venue</th><th>P</th><th>W</th><th>L</th><th>D/T</th></tr>${rec(ven)}</table>` : '<div class="rx-muted">No venue used twice yet.</div>'}
     ${rxSec('How wickets are lost')}${rxDismissalHtml(ms, null, 'The team')}`;
