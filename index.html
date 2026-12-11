@@ -1497,7 +1497,7 @@ const SUPABASE_URL = 'https://tjcrpnwmaadfcvdbthaz.supabase.co';
 // instead of silently staying stale. version.json must be redeployed
 // alongside this file on every future update, with a matching bump to
 // APP_BUILD_VERSION below — these two must always move together.
-const APP_BUILD_VERSION = '2026-12-11-08:50';
+const APP_BUILD_VERSION = '2026-12-11-09:20';
 async function checkForUpdate() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' });
@@ -2249,12 +2249,13 @@ function fillSelect(sel, items, placeholder) {
   for (const it of items) { const o = document.createElement('option'); o.value = it.id; o.textContent = it.name; sel.appendChild(o); }
 }
 
-function listRow(mainHtml, tagText, onEdit, onDelete, onDuplicate) {
+function listRow(mainHtml, tagText, onEdit, onDelete, onDuplicate, onView) {
   const row = document.createElement('div'); row.className = 'list-item';
   const left = document.createElement('span'); left.innerHTML = mainHtml;
   const right = document.createElement('span'); right.className = 'actions';
   const tag = document.createElement('span'); tag.className = 'role-tag'; tag.textContent = tagText || '';
   right.appendChild(tag);
+  if (onView) { const b=document.createElement('button'); b.className='link-btn'; b.textContent='View'; b.onclick=onView; right.appendChild(b); }
   if (onEdit) { const b=document.createElement('button'); b.className='link-btn'; b.textContent='Edit'; b.onclick=onEdit; right.appendChild(b); }
   if (onDuplicate) { const b=document.createElement('button'); b.className='link-btn'; b.textContent='Duplicate'; b.onclick=onDuplicate; right.appendChild(b); }
   if (onDelete) { const b=document.createElement('button'); b.className='link-btn danger'; b.textContent='Delete'; b.onclick=onDelete; right.appendChild(b); }
@@ -3691,7 +3692,7 @@ async function loadTeams() {
         ${(captainName || viceName) ? `<div style="margin-top:6px;">${captainName ? `<span class="tagPill">C: ${esc(captainName)}</span>` : ''}${viceName ? `<span class="tagPill">VC: ${esc(viceName)}</span>` : ''}</div>` : ''}
         ${c.team.notes ? `<p style="margin-top:8px; font-size:13px;">${esc(c.team.notes)}</p>` : ''}
       </div>`;
-    card.querySelector('[data-act="view"]').onclick = () => card.classList.toggle('open');
+    card.querySelector('[data-act="view"]').onclick = () => viewTeamPdf(c, coachLabel, captainName, viceName);
     card.querySelector('.mMain').addEventListener('click', () => card.classList.toggle('open'));
     if (roleAtLeast('head_coach')) {
       const toolbar = card.querySelector('.itemToolbar');
@@ -4109,7 +4110,7 @@ function playerItemCard(p) {
       </div>
     </div>`;
   card.querySelector('.mMain').addEventListener('click', () => openPlayerProfile(p.id));
-  card.querySelector('[data-act="view"]').onclick = () => openPlayerProfile(p.id);
+  card.querySelector('[data-act="view"]').onclick = () => viewPlayerPdf(p.id);
   card.querySelector('[data-act="edit"]').onclick = () => openPlayerForm(p);
   card.querySelector('[data-act="delete"]').onclick = async () => { if (!confirmDelete(p.name)) return; await supabase.from('players').delete().eq('id', p.id); loadPlayers(); };
   return card;
@@ -5520,7 +5521,7 @@ function drillItemCard(d) {
       ${d.regressions ? `<div class="muted" style="margin-top:6px;"><b>Regression:</b> ${esc(d.regressions)}</div>` : ''}
       ${d.diagram_url ? `<div style="margin-top:6px;"><a href="${esc(d.diagram_url)}" target="_blank" rel="noopener">Diagram / video</a></div>` : ''}
     </div>`;
-  card.querySelector('[data-act="view"]').onclick = () => card.classList.toggle('open');
+  card.querySelector('[data-act="view"]').onclick = () => printOneDrill(d);
   card.querySelector('.mMain').addEventListener('click', () => card.classList.toggle('open'));
   card.querySelector('[data-act="print"]').onclick = () => printOneDrill(d);
   if (can) {
@@ -5667,6 +5668,56 @@ function renderSessionsList() {
   const listEl = document.getElementById('sessions-list');
   if (!list.length) { listEl.innerHTML = '<div class="empty-state">No sessions match.</div>'; return; }
   renderPagedList(listEl, list, sessionItemCard, 'No sessions match.', x => x.date);
+}
+const pdfBlock = (h, t) => t ? `<div class="sectionHeading">${h}</div><div style="border:1px solid #dfe5e2;border-radius:10px;padding:10px 12px;font-size:13px;white-space:pre-wrap">${esc(t)}</div>` : '';
+const pdfLine = (l, v) => (v === 0 || v) ? `<div style="font-size:13px;margin:3px 0"><b>${l}:</b> ${esc(String(v))}</div>` : '';
+const pdfTile = (l, v) => `<div style="flex:1;min-width:110px;border:1px solid #dfe5e2;border-radius:10px;padding:9px 12px"><div style="font-size:10px;color:#667;text-transform:uppercase;letter-spacing:.05em">${l}</div><div style="font-weight:700;font-size:14px;margin-top:2px">${esc(String(v == null || v === '' ? '—' : v))}</div></div>`;
+function pdfMiniBtn(cls, label, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.onclick = fn; return b; }
+async function viewPlayerPdf(id) {
+  const cur = document.querySelector('.panel.active'), prev = cur && cur.id;
+  await openPlayerProfile(id);
+  const c = document.getElementById('player-profile-content');
+  if (!currentProfilePlayerName || !c.innerHTML.trim()) { showToast('Could not load this profile.', 'error'); return; }
+  const name = currentProfilePlayerName;
+  if (prev && prev !== 'panel-player-profile') { showOnlyPanel(prev, { skipHistory: true }); navHistory.pop(); }
+  await printWithBranding(`Player Profile — ${name}`, c.innerHTML);
+}
+async function viewTeamPdf(c, coachLabel, captainName, viceName) {
+  const { data } = await supabase.from('players').select('name, role, status, focus').eq('team_id', c.team.id).order('name');
+  const rows = (data || []).map(p => `<tr><td style="padding:5px 8px;border-bottom:1px solid #e6ebe8">${esc(p.name)}</td><td style="padding:5px 8px;border-bottom:1px solid #e6ebe8">${esc(p.role || '')}</td><td style="padding:5px 8px;border-bottom:1px solid #e6ebe8">${esc(p.status && p.status !== 'active' ? p.status : '')}</td><td style="padding:5px 8px;border-bottom:1px solid #e6ebe8">${esc(p.focus || '')}</td></tr>`).join('');
+  const html = `<div style="display:flex;gap:8px;flex-wrap:wrap">${pdfTile('Category', c.team.category)}${pdfTile('Players', c.players)}${pdfTile('Upcoming sessions', c.upcomingSessions)}${pdfTile('Upcoming matches', c.upcomingMatches)}</div>
+    <div style="margin-top:10px">${pdfLine('Coach', coachLabel)}${pdfLine('Captain', captainName)}${pdfLine('Vice-captain', viceName)}</div>
+    ${pdfBlock('Notes', c.team.notes)}
+    ${rows ? `<div class="sectionHeading">Squad</div><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:#667;font-size:11px;text-transform:uppercase"><th style="padding:5px 8px">Player</th><th style="padding:5px 8px">Role</th><th style="padding:5px 8px">Status</th><th style="padding:5px 8px">Focus</th></tr></thead><tbody>${rows}</tbody></table>` : ''}`;
+  printWithBranding(c.team.name, html);
+}
+function assessmentPdf(a) {
+  const flat = (o, pre) => Object.entries(o || {}).flatMap(([k, v]) => (v && typeof v === 'object') ? flat(v, (pre ? pre + ' › ' : '') + k) : [[(pre ? pre + ' › ' : '') + k, v]]);
+  const rows = flat(a.ratings).concat(flat(a.format_ratings).map(([k, v]) => ['Format › ' + k, v]));
+  const tbl = rows.length ? `<div class="sectionHeading">Ratings</div><table style="width:100%;border-collapse:collapse;font-size:13px"><tbody>${rows.map(([k, v]) => `<tr><td style="padding:4px 8px;border-bottom:1px solid #e6ebe8">${esc(k)}</td><td style="padding:4px 8px;border-bottom:1px solid #e6ebe8;text-align:right;font-weight:700">${esc(String(v))}</td></tr>`).join('')}</tbody></table>` : '';
+  const html = `<div style="display:flex;gap:8px;flex-wrap:wrap">${pdfTile('Player', nameById(cache.players, a.player_id))}${pdfTile('Date', a.date)}${pdfTile('Overall', assessmentAvg(a) + '/10')}</div>
+    ${(a.disciplines || []).length ? `<div style="margin-top:10px">${pdfLine('Disciplines', a.disciplines.join(', '))}</div>` : ''}
+    ${tbl}${pdfBlock('Priority / focus', a.priority)}${pdfBlock('Comments', a.comments)}${typeof techAssessHtml === 'function' && a.technique ? `<div class="sectionHeading">Technique</div>${techAssessHtml(a)}` : ''}`;
+  printWithBranding(`Assessment — ${nameById(cache.players, a.player_id)}`, html);
+}
+function reflectionPdf(r) {
+  const isMatch = r.type === 'match';
+  const ls = !isMatch && r.session_id ? cache.sessions.find(s => s.id === r.session_id) : null, lm = isMatch && r.match_id ? cache.matches.find(m => m.id === r.match_id) : null;
+  const label = isMatch ? (lm ? `vs ${lm.opponent || '—'}` : 'Match reflection') : (ls ? (ls.title || nameById(cache.teams, ls.team_id)) : 'Session reflection');
+  const obj = r.objective_ratings && Object.keys(r.objective_ratings).length ? Object.entries(r.objective_ratings).map(([k, v]) => `${k} ${v}/5`).join(' · ') : '';
+  const html = `<div style="display:flex;gap:8px;flex-wrap:wrap">${pdfTile('Date', r.date)}${pdfTile('Type', isMatch ? 'Match' : 'Session')}${pdfTile('Rating', r.rating ? r.rating + '/10' : '')}</div>
+    ${pdfLine('Objectives', obj)}
+    ${pdfBlock('What went well', r.well)}${pdfBlock('What could be better', r.better)}${pdfBlock('Players to follow up', r.players)}${pdfBlock('What I would change', r.change)}${pdfBlock('Next steps', r.next)}${r.debrief && typeof debriefSummaryText === 'function' ? pdfBlock('Debrief', debriefSummaryText(r)) : ''}`;
+  printWithBranding(`Reflection — ${label}`, html);
+}
+async function devPlanPdf(p) {
+  const { data } = await supabase.from('development_progress').select('date, rating, notes').eq('plan_id', p.id).order('date', { ascending: true });
+  const dn = (p.drill_ids || []).map(id => (cache.drills.find(d => d.id === id) || {}).name).filter(Boolean);
+  const prog = (data || []).map(x => `<tr><td style="padding:4px 8px;border-bottom:1px solid #e6ebe8">${esc(x.date || '')}</td><td style="padding:4px 8px;border-bottom:1px solid #e6ebe8">${esc(x.rating == null ? '' : String(x.rating))}</td><td style="padding:4px 8px;border-bottom:1px solid #e6ebe8">${esc(x.notes || '')}</td></tr>`).join('');
+  const html = `<div style="display:flex;gap:8px;flex-wrap:wrap">${pdfTile('Player', nameById(cache.players, p.player_id))}${pdfTile('Status', p.status)}${pdfTile('Current', p.current_rating)}${pdfTile('Target', p.target_rating)}${pdfTile('Deadline', p.deadline)}</div>
+    ${pdfBlock('Goal', p.goal)}${p.achieved_date ? pdfLine('Achieved', p.achieved_date) : ''}${dn.length ? pdfLine('Linked drills', dn.join(', ')) : ''}
+    ${prog ? `<div class="sectionHeading">Progress log</div><table style="width:100%;border-collapse:collapse;font-size:13px"><tbody>${prog}</tbody></table>` : ''}`;
+  printWithBranding(`Development plan — ${nameById(cache.players, p.player_id)}`, html);
 }
 function sessionPlanHtml(s) {
   const mainDrills = (s.main_drill_ids || []).map(id => cache.drills.find(d => d.id === id)).filter(Boolean);
@@ -6830,7 +6881,7 @@ function matchCardHtml(m) {
     <div class="mHead">
       <span class="rBadge ${bl}" title="${esc(outcome || 'No result yet')}">${bl}</span>
       <div class="mMain" role="button" tabindex="0"><b>${esc(m.custom_team_name || nameById(cache.teams, m.team_id) || 'My Team')} vs ${esc(m.opponent || 'Opposition')}</b><div class="muted">${esc(m.date || '')}${matchScoreText(m) ? ' \u00b7 ' + esc(matchScoreText(m)) : ''}${m.venue ? ' \u00b7 ' + esc(m.venue) : ''}</div></div>
-      <div class="itemToolbar" data-allk="1"></div>
+      <div class="itemToolbar"></div>
     </div>
     <div class="mDet">
       ${m.format ? `<div class="muted">${esc(m.format)}${m.venue ? ' \u00b7 ' + esc(m.venue) : ''}</div>` : ''}
@@ -6851,7 +6902,7 @@ function matchCardHtml(m) {
   const sumBtn = document.createElement('button'); sumBtn.type = 'button'; sumBtn.className = 'btn ghost'; sumBtn.textContent = 'Summary';
   sumBtn.onclick = () => openMatchNarrativeSheet(m);
   if (m.scorer_data && m.scorer_data.scorecardText) { const scBtn = document.createElement('button'); scBtn.type = 'button'; scBtn.className = 'btn ghost'; scBtn.textContent = 'Scorecard'; scBtn.onclick = () => openScorerCard(m); toolbar.append(scBtn); }
-  toolbar.append(dupBtn, editBtn, printBtn, sumBtn, delBtn);
+  toolbar.append(pdfMiniBtn('btn ghost', 'View', () => printMatchScorecard(m)), dupBtn, editBtn, sumBtn, delBtn);
   if (roleAtLeast('assistant_coach')) toolbar.insertAdjacentHTML('beforeend', mpButtonsHtml('m', m.id, (m.date || '') <= new Date().toISOString().slice(0, 10)));
   return card;
 }
@@ -7561,6 +7612,7 @@ function assessmentItemCard(a) {
       <button type="button" class="btn ghost" data-act="edit">Edit</button>
       <button type="button" class="btn danger" data-act="delete">×</button>
     </div>`;
+  card.querySelector('.itemToolbar').prepend(pdfMiniBtn('btn ghost', 'View', () => assessmentPdf(a)));
   card.querySelector('[data-act="edit"]').onclick = () => openAssessmentForm(a);
   card.querySelector('[data-act="delete"]').onclick = async () => { if (!confirmDelete('this assessment')) return; await supabase.from('assessments').delete().eq('id', a.id); loadAssessments(); };
   return card;
@@ -8879,6 +8931,7 @@ function reflectionItemCard(r) {
       ${r.well ? `<small>${esc(r.well)}</small>` : ''}
     </div>
     <div class="itemToolbar"></div>`;
+  card.querySelector('.itemToolbar').appendChild(pdfMiniBtn('btn ghost', 'View', () => reflectionPdf(r)));
   if (canEdit) {
     const toolbar = card.querySelector('.itemToolbar');
     const editBtn = document.createElement('button'); editBtn.type = 'button'; editBtn.className = 'btn ghost'; editBtn.textContent = 'Edit';
@@ -12371,7 +12424,8 @@ async function loadDevelopmentPanel() {
       const gm = p.status === 'active' ? goalMeasure(p) : null;
       const main = `${esc(nameById(cache.players, p.player_id))} — ${esc(p.goal)} <span style="color:var(--text-dim); font-size:12px;">· ${showPath ? esc(path) : ''}${p.deadline ? (showPath ? ' · ' : '') + 'due ' + esc(p.deadline) : ''}${p.achieved_date ? ' · achieved ' + esc(p.achieved_date) : ''}</span>${gm ? `<div style="font-size:12px;color:${gm.color}">${esc(gm.text)}${gm.state === 'reached' ? ` <button type="button" class="link-btn" data-goal-achieve="${p.id}">Mark achieved</button>` : ''}</div>` : ''}`;
       return listRow(main, p.status, () => editDevPlan(p),
-        async () => { if (!confirmDelete('this development plan')) return; await supabase.from('development_plans').delete().eq('id', p.id); loadDevelopmentPanel(); }
+        async () => { if (!confirmDelete('this development plan')) return; await supabase.from('development_plans').delete().eq('id', p.id); loadDevelopmentPanel(); },
+        null, () => devPlanPdf(p)
       );
     });
   }
