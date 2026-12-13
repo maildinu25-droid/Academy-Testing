@@ -1515,7 +1515,7 @@ const SUPABASE_URL = 'https://tjcrpnwmaadfcvdbthaz.supabase.co';
 // instead of silently staying stale. version.json must be redeployed
 // alongside this file on every future update, with a matching bump to
 // APP_BUILD_VERSION below — these two must always move together.
-const APP_BUILD_VERSION = '2026-12-11-22:10';
+const APP_BUILD_VERSION = '2026-12-13-13:40';
 async function checkForUpdate() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' });
@@ -2679,16 +2679,18 @@ async function loadDashboard() {
   }
 
   // ---------- Recent activity (real attribution, from activity_log) — fills the wide tile above ----------
-  const activityListEl = document.getElementById('dashboard-activity-list');
+  let activityListEl = document.getElementById('dashboard-activity-list') || document.createElement('div');
   const { data: recentActivity, error: activityErr } = await supabase.from('activity_log')
     .select('table_name, action, actor_id, changed_fields, created_at')
     .eq('org_id', currentOrgId)
     .order('created_at', { ascending: false })
     .limit(8);
+  activityListEl = document.getElementById('dashboard-activity-list') || activityListEl;
   if (activityErr) { reportError(activityErr, `Dashboard activity (org=${currentOrgId})`); activityListEl.innerHTML = '<div class="empty-state">Could not load.</div>'; }
   else if (!recentActivity || !recentActivity.length) { activityListEl.innerHTML = '<div class="empty-state">No recent activity.</div>'; }
   else {
     const nameByActor = await profilesByIds(recentActivity.map(a => a.actor_id));
+    activityListEl = document.getElementById('dashboard-activity-list') || activityListEl;
     activityListEl.innerHTML = recentActivity.map(a => {
       const actorName = nameByActor[a.actor_id] || 'Unknown';
       const detail = (a.action === 'update' || a.action === 'delete') ? formatChanges(a.table_name, a.changed_fields, a.action) : '';
@@ -2932,11 +2934,12 @@ async function loadCoachDashboard() {
   }
 
   // ---------- My Recent Activity (my own actions only, not org-wide) ----------
-  const activityListEl = document.getElementById('dashboard-activity-list');
+  let activityListEl = document.getElementById('dashboard-activity-list') || document.createElement('div');
   const { data: recentActivity, error: activityErr } = await supabase.from('activity_log')
     .select('table_name, action, changed_fields, created_at')
     .eq('org_id', currentOrgId).eq('actor_id', session.user.id)
     .order('created_at', { ascending: false }).limit(8);
+  activityListEl = document.getElementById('dashboard-activity-list') || activityListEl;
   if (activityErr) { reportError(activityErr, 'Coach dashboard activity'); activityListEl.innerHTML = '<div class="empty-state">Could not load.</div>'; }
   else if (!recentActivity || !recentActivity.length) { activityListEl.innerHTML = '<div class="empty-state">No activity logged yet.</div>'; }
   else {
@@ -14664,6 +14667,13 @@ function enhAddForm(fc){
   t.style.cssText='width:auto;margin:0 0 14px';
   fc.classList.add('addHidden');
   t.addEventListener('click',function(){var open=fc.classList.contains('addHidden');fc.classList.toggle('addHidden',!open);t.textContent=(open?'\u2212 ':'+ ')+pb.textContent.replace(/^\s*\+\s*/,'').trim();if(open)fc.scrollIntoView({block:'nearest'})});
+  // Editing fills this form in place (button flips to "Save changes"): open it so the edit is visible, close it again when it flips back.
+  var auto=false,lbl=pb.textContent.replace(/^\s*\+\s*/,'').trim();
+  new MutationObserver(function(){
+    var isAdd=/^\s*(\+\s*)?(add|new|invite|log|create)\b/i.test(pb.textContent),hid=fc.classList.contains('addHidden');
+    if(!isAdd&&hid){auto=true;fc.classList.remove('addHidden');t.textContent='\u2212 '+lbl;fc.scrollIntoView({block:'start',behavior:'smooth'})}
+    else if(isAdd&&!hid&&auto){auto=false;fc.classList.add('addHidden');t.textContent='+ '+lbl}
+  }).observe(pb,{childList:true,characterData:true,subtree:true});
   fc.parentNode.insertBefore(t,fc);
 }
 /* ---------- row actions -> kebab ---------- */
